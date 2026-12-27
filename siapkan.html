@@ -13,7 +13,8 @@ ol{padding-left:20px;margin:8px 0}
 label{display:block;margin-top:10px;font-size:13px;color:#55615e}
 input,textarea{box-sizing:border-box;width:100%;padding:10px;border:1px solid #c6cecc;border-radius:10px;font:14px ui-monospace,monospace;background:#fff;color:inherit}
 button,.btn{display:inline-block;min-height:44px;margin-top:10px;padding:0 16px;border:0;border-radius:22px;background:#0f6b5c;color:#fff;font:600 14px system-ui,sans-serif;line-height:44px;text-decoration:none}
-button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e;font-size:13px}
+button:disabled{opacity:.4}.pilih{display:flex;gap:10px;align-items:flex-start;padding:10px;border:1px solid #c6cecc;border-radius:10px;color:inherit;font-size:14px}.pilih input{width:auto;margin-top:3px}.pilih:has(:checked){border-color:#0f6b5c;background:#eef6f3}
+.warn{color:#a4341f;font-size:13px}.mut{color:#55615e;font-size:13px}
 </style>
 </head>
 <body>
@@ -29,9 +30,12 @@ button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e
 
 <section>
 <h2>2. Database Supabase</h2>
+<label class="pilih"><input type="radio" name="cara" value="cepat" checked> <span><b>Cara cepat (disarankan)</b><br>Database dibuat dari dalam Vercel. Tidak perlu menyalin URL atau kata sandi database.</span></label>
+<label class="pilih"><input type="radio" name="cara" value="manual"> <span><b>Saya sudah punya project Supabase</b><br>Salin URL-nya sendiri.</span></label>
+<p id="cepat">Lanjut saja ke langkah berikutnya. Database disambungkan di langkah 4.</p>
+<div id="manual" hidden>
 <ol>
-<li>Buat project, region <b>Singapore</b>. Simpan kata sandi database.</li>
-<li>Tekan <b>Connect</b> → <b>Transaction pooler</b> → salin URL.</li>
+<li>Di Supabase buka project Anda, tekan <b>Connect</b> → <b>Transaction pooler</b> → salin URL.</li>
 </ol>
 <a class="btn" href="https://supabase.com/dashboard" target="_blank" rel="noopener">Buka Supabase</a>
 <label for="url">URL Transaction pooler</label>
@@ -39,6 +43,7 @@ button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e
 <label for="dbpass">Kata sandi database (simbol apa pun boleh)</label>
 <input id="dbpass" type="password" autocomplete="off">
 <p class="warn" id="urlmsg" role="status"></p>
+</div>
 </section>
 
 <section>
@@ -63,9 +68,13 @@ button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e
 <label for="admin">Kata sandi Admin (dibuat otomatis, boleh diganti, catat)</label>
 <input id="admin" autocomplete="off">
 <ol>
-<li>Salin variabel di bawah.</li>
+<li>Tekan <b>Salin variabel</b> di bawah.</li>
 <li>Di Vercel, impor repo <b>Input-rejectall</b>. Buka <b>Environment Variables</b>, tempel di kolom <b>Key</b> pertama; semua terisi sekaligus.</li>
 <li>Tekan <b>Deploy</b>.</li>
+</ol>
+<ol class="lanjut" id="sambung" start="4">
+<li>Di project Vercel buka <b>Storage</b> → <b>Supabase</b> → buat database (region <b>Singapore</b>) lalu sambungkan ke project ini. Biarkan awalan nama variabel apa adanya.</li>
+<li>Buka <b>Deployments</b> → menu <b>⋯</b> pada deployment teratas → <b>Redeploy</b>. Wajib, supaya aplikasi membaca database.</li>
 </ol>
 <textarea id="env" rows="6" readonly aria-label="Environment Variables"></textarea>
 <button type="button" data-salin="env" id="salinenv">Salin variabel</button>
@@ -78,7 +87,12 @@ button:disabled{opacity:.4}.warn{color:#a4341f;font-size:13px}.mut{color:#55615e
 <label for="app">Alamat Vercel Anda</label>
 <input id="app" autocomplete="off" placeholder="https://nama-project.vercel.app">
 <a class="btn" id="cek" target="_blank" rel="noopener">Cek sambungan</a>
-<p>Hasil yang benar: <code>"ok":true</code>. Lalu buka aplikasinya, masuk sebagai <b>Admin</b>, pulihkan cadangan, tekan <b>Unggah data lama di HP ini</b>, dan atur sandi user (termasuk <b>Teknisi</b>) di <b>Setting → User</b>.</p>
+<p>Hasil yang benar: <code>"ok":true</code>. Lalu:</p>
+<ol>
+<li>Buka aplikasinya, masuk sebagai <b>Admin</b>.</li>
+<li><b>Data → Cadangkan dan pulihkan data</b> → pilih semua file cadangan sekaligus. Data langsung terunggah.</li>
+<li>Buka <b>Setting</b> dan ikuti daftar <b>hal perlu dibereskan</b>, termasuk sandi user (dan <b>Teknisi</b>).</li>
+</ol>
 </section>
 <p role="status" id="salinmsg" class="mut"></p>
 </main>
@@ -92,8 +106,12 @@ const kunci = baca('kunci') || acak(32);
 simpan('kunci', kunci);
 for (const id of ['url', 'dbpass', 'exec', 'admin', 'app']) $(id).value = baca(id);
 if (!$('admin').value) $('admin').value = acak(12);
+if (baca('cara') === 'manual') document.querySelector('[value=manual]').checked = true;
 
 function susun() {
+  const cepat = document.querySelector('[name=cara]:checked').value === 'cepat';
+  simpan('cara', cepat ? 'cepat' : 'manual');
+  $('manual').hidden = cepat; $('cepat').hidden = $('sambung').hidden = !cepat;
   for (const id of ['url', 'dbpass', 'exec', 'admin', 'app']) simpan(id, $(id).value);
   let url = $('url').value.trim();
   const pass = $('dbpass').value, exec = $('exec').value.trim(), admin = $('admin').value.trim();
@@ -105,13 +123,14 @@ function susun() {
       if (pass) url = url.replace('[YOUR-PASSWORD]', () => encodeURIComponent(pass)); else pesan.push('Isi kata sandi database.');
     }
   }
+  if (cepat) { url = ''; pesan.length = 0; }
   $('urlmsg').textContent = pesan.join(' ');
   const execSalah = exec && !/^https:\/\/script\.google\.com\/.+\/exec$/.test(exec);
   $('execmsg').textContent = execSalah ? 'URL harus dari script.google.com dan berakhiran /exec.' : '';
   if (admin.length < 8 || /\s/.test(admin)) pesan.push('Kata sandi Admin minimal 8 karakter, tanpa spasi.');
-  const siap = url && !pesan.length && !execSalah;
+  const siap = (cepat || url) && !pesan.length && !execSalah;
   $('env').value = siap
-    ? [`DATABASE_URL=${url}`, `ADMIN_PASSWORD=${admin}`, ...(exec ? [`DRIVE_SCRIPT_URL=${exec}`, `DRIVE_SECRET=${kunci}`] : [])].join('\n')
+    ? [...(cepat ? [] : [`DATABASE_URL=${url}`]), `ADMIN_PASSWORD=${admin}`, ...(exec ? [`DRIVE_SCRIPT_URL=${exec}`, `DRIVE_SECRET=${kunci}`] : [])].join('\n')
     : (pesan.join(' ') || 'Isi URL Supabase di langkah 2.');
   $('salinenv').disabled = !siap;
   const app = $('app').value.trim().replace(/^(https?:\/\/)?/, 'https://').replace(/\/+$/, '');
