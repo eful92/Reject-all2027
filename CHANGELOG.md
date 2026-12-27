@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-28: Vercel cukup impor dan Deploy, tanpa variabel: `/api` diteruskan ke Supabase.
 - 2026-12-28: **Online di Supabase tanpa Vercel**: server berjalan sebagai Edge Function, sandi Admin dibuat lewat tautan sekali pakai, sinkron lebih hemat.
 - 2026-12-28: **Bagian PIC dan SPV** mengikuti jenis item yang aktif di plant, termasuk jenis buatan Admin dan yang berdiri sendiri. Bagian tampil di layar login, dan Setting memberi tahu bila sebuah bagian belum ada PIC atau SPV-nya. Perbaikan: dashboard SPV kini hanya menghitung bagiannya.
 - 2026-12-28: Dashboard: **Reject per Lokasi interaktif**. Ketuk area, rak, atau bulan; tampil qty, tonase, nilai, banding bulan lalu, penyebab, item, dan temuan terbaru. Garis kumulatif semua pareto kini dihitung dari seluruh data.

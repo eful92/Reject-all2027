@@ -29,7 +29,7 @@ Masuk sebagai **Teknisi** → Setting → **Excel & Sheet** → ikuti tiga langk
 
 Kode servernya sama dengan `server/`. Setelah mengubah `server/`, jalankan `npm run edge`, lalu deploy isi `supabase/functions/api` sebagai fungsi `api` (Verify JWT mati, karena aplikasi memeriksa login sendiri). Tidak ada kata sandi yang perlu diisi. Sandi Admin dibuat lewat tautan sekali pakai `#mulai=<kode>`; hash SHA-256 kodenya disimpan di tabel `config`, kunci `kodeAwal`: `{"sidik": "...", "sampai": <waktu habis, milidetik>}`.
 
-Vercel tetap didukung ([MIGRASI.md](MIGRASI.md)), tetapi tidak dipakai.
+Aplikasi yang sama juga bisa ditampilkan dari Vercel, dengan server dan data yang sama: [MIGRASI.md](MIGRASI.md).
 
 ## Login
 

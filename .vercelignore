@@ -1,0 +1,4 @@
+# server berjalan di Supabase; Vercel hanya menampilkan aplikasi
+/api
+/supabase
+/tests

@@ -1,6 +1,8 @@
 # Pindah ke Vercel + Supabase
 
-> Tidak diperlukan lagi: server sudah berjalan di Supabase (lihat README). Panduan ini hanya bila suatu saat ingin memakai Vercel.
+> **Yang dipakai sekarang:** Vercel hanya menampilkan aplikasi. Permintaan `/api/...` diteruskan ke Supabase (`rewrites` di `vercel.json`), jadi tidak ada Environment Variables yang perlu diisi. Cukup impor repo di https://vercel.com/new lalu **Deploy**.
+>
+> Panduan di bawah hanya untuk menjalankan server di Vercel juga (`api/index.js`). Untuk itu hapus `/api` dari `.vercelignore`, lalu di `vercel.json` arahkan `rewrites` ke `/api/index?__path=:path*`, isi `functions` dengan `{"api/index.js": {"includeFiles": "server/schema.sql", "maxDuration": 30}}`, dan pakai `npm ci && npm ci --prefix web` sebagai `installCommand`.
 
 **Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Excel & Sheet). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
 
