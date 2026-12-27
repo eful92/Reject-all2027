@@ -617,3 +617,6 @@ dialog.menukolom::backdrop{background:#10201d26}
 
 .login .hint{margin:4px 0 8px;font-size:13px;color:var(--mut)}
 .login .tautan{display:block;width:100%;margin-top:8px;padding:12px;border:0;background:none;box-shadow:none;color:inherit;text-decoration:underline}
+
+.login label.lihat { display: flex; align-items: center; gap: 8px; margin-top: 8px; font-weight: 400; }
+.login label.lihat input { width: auto; min-height: 0; margin: 0; }

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: Login: pesan gangguan jaringan dalam bahasa Indonesia, tombol coba sambungkan lagi, pilihan tampilkan sandi. Versi baru dicek tiap 15 menit.
+
 - 2026-12-27: **Lupa password?** di layar login; kode pemulihannya `ADMIN_PASSWORD` di server.
 
 - 2026-12-27: Migrasi lebih singkat: database bisa disambungkan dari Vercel tanpa menyalin URL; beberapa file cadangan dipulihkan dan diunggah sekaligus.

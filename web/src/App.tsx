@@ -129,6 +129,7 @@ function Login({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState('');
   const [lupa, setLupa] = useState(false);
   const [busy, setBusy] = useState(false);
+  const [lihat, setLihat] = useState(false);
   const server = useQuery({ queryKey: ['health'], queryFn: async () => { await api('/health'); return true; }, networkMode: 'always', staleTime: 0, retry: 1 });
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
@@ -146,12 +147,14 @@ function Login({ onDone }: { onDone: () => void }) {
     <form className="login" onSubmit={submit}>
       <h2>{lupa ? 'Lupa password' : 'Masuk'}</h2>
       <p role="status" className={server.isError ? 'err' : ''}>{server.isError ? `Server belum tersambung: ${server.error.message}` : server.data ? 'Server tersambung.' : 'Memeriksa server…'}</p>
+      {server.isError && <button type="button" className="tautan" disabled={server.isFetching} onClick={() => server.refetch()}>{server.isFetching ? 'Memeriksa…' : 'Coba sambungkan lagi'}</button>}
       <label htmlFor="nama">Nama</label><input id="nama" name="nama" autoComplete="username" required />
       {lupa && <>
         <label htmlFor="kode">Kode pemulihan</label><input id="kode" name="kode" type="password" autoComplete="off" required />
         <p className="hint">Isi dengan nilai <b>ADMIN_PASSWORD</b> di Vercel → Settings → Environment Variables. User selain Admin bisa juga minta Admin mengganti sandinya.</p>
       </>}
-      <label htmlFor="password">{lupa ? 'Kata sandi baru' : 'Kata sandi'}</label><input id="password" name="password" type="password" autoComplete={lupa ? 'new-password' : 'current-password'} minLength={lupa ? 8 : undefined} required />
+      <label htmlFor="password">{lupa ? 'Kata sandi baru' : 'Kata sandi'}</label> <input id="password" name="password" type={lihat ? 'text' : 'password'} autoCapitalize="none" autoComplete={lupa ? 'new-password' : 'current-password'} minLength={lupa ? 8 : undefined} required />
+      <label className="lihat"><input type="checkbox" checked={lihat} onChange={e => setLihat(e.target.checked)} /> Tampilkan sandi</label>
       {err && <p className="err" role="alert">{err}</p>}
       <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : lupa ? 'Simpan & masuk' : 'Masuk'}</button>
       <button type="button" className="tautan" onClick={() => { setLupa(!lupa); setErr(''); }}>{lupa ? 'Kembali ke login' : 'Lupa password?'}</button>

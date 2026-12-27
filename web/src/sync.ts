@@ -9,11 +9,19 @@ export class HttpError extends Error { constructor(public status: number, msg: s
 
 export async function api(path: string, init: RequestInit = {}) {
   const s = await getKv<Session>('session');
-  const res = await fetch(API + path, {
-    ...init,
-    signal: AbortSignal.timeout(20000),
-    headers: { ...(s && { Authorization: `Bearer ${s.token}` }), ...(typeof init.body === 'string' && { 'Content-Type': 'application/json' }), ...init.headers },
-  });
+  let res: Response;
+  try {
+    res = await fetch(API + path, {
+      ...init,
+      signal: AbortSignal.timeout(20000),
+      headers: { ...(s && { Authorization: `Bearer ${s.token}` }), ...(typeof init.body === 'string' && { 'Content-Type': 'application/json' }), ...init.headers },
+    });
+  } catch (e) {
+    // pesan bawaan browser ("Failed to fetch") tidak membantu pengguna
+    throw new Error(!navigator.onLine ? 'HP tidak tersambung internet.'
+      : (e as Error).name === 'TimeoutError' ? 'Server terlalu lama menjawab. Coba lagi.'
+        : 'Server tidak bisa dihubungi. Periksa sinyal lalu coba lagi.', { cause: e });
+  }
   if (!res.ok) throw new HttpError(res.status, (await res.json().catch(() => null))?.error || res.statusText);
   return res;
 }
