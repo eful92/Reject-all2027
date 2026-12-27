@@ -162,7 +162,7 @@ body.satu-layar .bagian{display:none}
 
 /* ---- Kepala halaman ---- */
 .hero__kanan{display:flex;align-items:center;gap:18px}
-.hero__aksi{display:flex;gap:6px}
+.hero__aksi{display:flex;flex-wrap:wrap;gap:6px}
 
 /* ---- Baris alat: pengalih + filter ---- */
 .toolbar{flex-direction:column;align-items:stretch;gap:0;padding:0}
@@ -711,7 +711,9 @@ body.hampa .hero,body.hampa .toolbar,body.hampa #quality,body.hampa #fbar,body.h
         </div>
         <div class="hero__aksi">
           <button class="btn btn--kecil" onclick="reload(true)">Muat Ulang</button>
-          <button class="btn btn--kecil" onclick="exportCSV()">Export CSV</button>
+          <button class="btn btn--kecil" onclick="exportCSV()" title="Unduh data yang tampil">CSV</button>
+          <button class="btn btn--kecil" onclick="window.print()">Cetak / PDF</button>
+          <button class="btn btn--kecil" id="tombolWa" onclick="bagikan(this)">Bagikan</button>
           <button class="btn btn--kecil" onclick="setSatuLayar(true)">Mode TV</button>
         </div>
       </div>
@@ -753,7 +755,7 @@ var RAW    = null;      // dataset dari Code.gs
 var FILTER = {};        // {dimensi: {nilai:1}}
 var METRIC = 'qty';     // qty | kg | rp
 var PLANT  = 'semua';   // 'semua' atau nama plant yang sedang dilihat
-var PRODUK = '';        // kelompok produk yang dilihat: Pipa / Fitting (satu satuan)
+var PRODUK = '';        // '' = semua (batang dan box dalam satu tampilan), atau Pipa / Fitting
 var SATU_LAYAR = false; // mode TV: semuanya muat dalam satu layar
 var TIMER_TV = null;    // penyegar otomatis saat mode TV menyala
 var SORT   = { key:'tgl', dir:-1 };
@@ -787,17 +789,15 @@ var METRICS = {
 };
 function M(){
   var m = METRICS[METRIC];
-  if (METRIC === 'qty') m.unit = satuanProduk() === 'BX' ? 'BX' : 'btg';
+  if (METRIC === 'qty') m.unit = sat();
   return m;
 }
 
-/** Satuan untuk kelompok produk yang sedang dilihat. */
-/** Satuan singkat untuk angka: btg atau box. */
-function sat(){ return satuanProduk() === 'BX' ? 'BX' : 'btg'; }
-
-function satuanProduk(){
-  var r = (RAW && RAW.rows || []).find(function (x){ return x.kel === PRODUK && x.uom; });
-  return r ? r.uom : 'BTG';
+/** Satuan singkat untuk angka: btg, BX, atau btg/bx bila keduanya ada. Tanpa rows = produk yang sedang dilihat. */
+function sat(rows){
+  var u = {};
+  (rows || (RAW && RAW.rows || []).filter(function(x){ return !PRODUK || x.kel === PRODUK; })).forEach(function(x){ u[x.uom === 'BX' ? 'BX' : 'btg'] = 1; });
+  return u.btg && u.BX ? 'btg/bx' : u.BX ? 'BX' : 'btg';
 }
 
 /** Kelompok produk yang ada di data, pipa lebih dulu. */
@@ -809,17 +809,17 @@ function daftarProduk(){
   });
 }
 
-/** Tombol pengalih produk. Batang dan box tidak pernah dijumlah bersama. */
+/** Tombol pengalih produk. Awalnya Semua: batang dan box tampil bersama, dipisah warnanya di grafik. */
 function buatPengalihProduk(){
   var el = document.getElementById('produkSeg');
   if (!el) return;
   var daftar = daftarProduk();
-  if (!PRODUK || daftar.indexOf(PRODUK) < 0) PRODUK = daftar[0] || '';
+  if (daftar.indexOf(PRODUK) < 0) PRODUK = '';
   if (daftar.length < 2) { el.style.display = 'none'; return; }
   el.style.display = '';
-  el.innerHTML = daftar.map(function (nm){
+  el.innerHTML = [''].concat(daftar).map(function (nm){
     return '<button class="' + (PRODUK === nm ? 'is-on' : '') + '" onclick="setProduk(&quot;'
-         + escJS(nm) + '&quot;)">' + esc(nm) + '</button>';
+         + escJS(nm) + '&quot;)">' + (nm ? esc(nm) : 'Semua') + '</button>';
   }).join('');
 }
 
@@ -1011,7 +1011,7 @@ function areaRak(rak){
 function susunData(records){
   function angka(v){ return +String(v || 0).replace(/\./g, '').replace(',', '.') || 0; }
   var rows = records.filter(function (r){ return r.status !== 'Ditolak'; }).map(function (r){
-    var p = String(r.tgl || '').split('-'), box = String(r.jenis || '').indexOf('Fitting') === 0;
+    var p = String(r.tgl || '').split('-'), box = r.uom ? r.uom === 'BX' : String(r.jenis || '').indexOf('Fitting') === 0;
     var defect = String(r.defect || '');
     return {
       kel: box ? 'Fitting' : 'Pipa', uom: box ? 'BX' : 'BTG',
@@ -1544,7 +1544,7 @@ function grafikTren(labels, batangData, garisData, opt){
     var pusat = x0 + lebar * (i + 0.5);
     var x = pusat - bw / 2;
     s += '<path d="' + batang(x.toFixed(1), (y1 - h).toFixed(1), bw.toFixed(1), h.toFixed(1), 5)
-      +  '" fill="' + (opt.warnaBatang || '#314745') + '"><title>' + esc(labels[i]) + ': ' + opt.judulBatang(v) + '</title></path>';
+      +  '" fill="' + (opt.warnaBatang || '#314745') + '"><title>' + esc(labels[i]) + ': ' + opt.judulBatang(v) + '</title></path>' + (opt.bx ? bagianBox({ v:v, bx:opt.bx[i] }, x, y1 - h, bw, h) : '');
     if (v > 0 && n <= 16) s += labelNilaiBatang(ringkas(v), pusat, y1 - h);
     if (i % lompat === 0) s += labelX(labels[i], pusat, H - 16, false);
   });
@@ -1570,6 +1570,20 @@ function grafikTren(labels, batangData, garisData, opt){
   return s + '</svg>';
 }
 
+/** Bagian box (BX) di atas batang yang sama, warna kuningan. Hanya bila it.bx diisi (tampilan Semua produk). */
+var WARNA_BX = '#C9973F';
+function bagianBox(it, x, y, w, h){
+  if (!it.bx || !it.v) return '';
+  return '<path d="' + batang(x.toFixed(1), y.toFixed(1), w.toFixed(1), (h * it.bx / it.v).toFixed(1), it.bx === it.v ? 5 : 3) + '" fill="' + WARNA_BX + '" pointer-events="none"/>';
+}
+/** Isi it.bx = porsi box, bila baris memuat batang dan box sekaligus. */
+function pisahBox(rows, items, kunci){
+  if (sat(rows) !== 'btg/bx') return items;
+  var p = {}, get = M().get;
+  rows.forEach(function(r){ if (r.uom === 'BX') [].concat(kunci(r)).forEach(function(k){ k = k === '' || k === null || k === undefined ? '(kosong)' : k; p[k] = (p[k] || 0) + (+get(r) || 0); }); });
+  return items.map(function(it){ return { k:it.k, v:it.v, bx:p[it.k] || 0 }; });
+}
+
 /* ---- 3.5.2 Pareto ---- */
 /** lebar: bidang gambar lebih kecil untuk kartu sempit, supaya tulisannya tetap terbaca. */
 function grafikPareto(items, lebar0){
@@ -1586,7 +1600,7 @@ function grafikPareto(items, lebar0){
   items.forEach(function(it, i){
     var h = (it.v / sk.max) * (y1 - y0), cx = x0 + lebar * (i + 0.5);
     s += '<path d="' + batang((cx - bw/2).toFixed(1), (y1 - h).toFixed(1), bw.toFixed(1), h.toFixed(1), 5)
-      +  '" fill="#8C3B34"><title>' + esc(it.k) + ': ' + M().fmt(it.v) + '</title></path>';
+      +  '" fill="#8C3B34"><title>' + esc(it.k) + ': ' + M().fmt(it.v) + '</title></path>' + bagianBox(it, cx - bw / 2, y1 - h, bw, h);
     if (it.v > 0) angka += labelNilaiBatang(ringkas(it.v), cx, y1 - h);
     s += labelX(it.k, cx + 4, y1 + 14, true);
     kum += it.v;
@@ -1778,9 +1792,9 @@ document.addEventListener('keydown', function (e) {
 /** Susunan empat baris: KPI, sorotan, dua baris grafik. */
 function layarPenuh(rows, years, banyakTahun) {
   var atas = kartu('Tren ' + M().nama + ' per Bulan', '', grafikTrenBulanan(rows),
-        legenda([{ c: '#314745', n: M().nama }, { c: '#A9762A', n: 'Nilai (Rp)' }]))
-    + kartu('Pareto Jenis Defect', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), LEGENDA_PARETO())
-    + kartu('Pareto Jenis Handling', '', grafikPareto(kelompok(rows, 'kat', M().get).slice(0, 8)), LEGENDA_PARETO());
+        LEGENDA_TREN(rows, '#314745'))
+    + kartu('Pareto Jenis Defect', '', paretoDefect(rows), LEGENDA_PARETO(rows))
+    + kartu('Pareto Jenis Handling', '', paretoKolom(rows, 'kat'), LEGENDA_PARETO(rows));
 
   var pojok;
   if (banyakTahun) {
@@ -1855,15 +1869,32 @@ function dashboardQA(rows){
   var bulanan = perBulan(rows, function(r){ return r.qty; });
   var perBln = bulanan.labels.map(function(l, i){ return { label:l, cari:l, v:bulanan.vals[i] || 0 }; }).slice(-12);
   var perThn = Object.keys(tahun).sort().map(function(y){ return { label:y, cari:y, v:tahun[y] }; });
-  return '<div class="card"><p style="margin:0">Reject asal Produksi: <b style="font-size:28px">' + num(total(rows, function(r){ return r.qty; })) + '</b> ' + sat() + '</p></div>'
-    + kartuArea(rows)
+  var a = acuanBulan(rows), b = bandingBulan(rows, a), kg = total(rows, function(r){ return r.kg; }), rp = total(rows, function(r){ return r.rp; }), q = total(rows, function(r){ return r.qty; });
+  var mq = perBulan(rows, function(r){ return r.qty; }), teratas = kelompokDefect(rows, function(r){ return r.qty; })[0];
+  var kpi = '<div class="kpis">'
+    + kartuKPI('', '#314745', 'Reject Produksi ' + a.label, '<span id="qaKini">' + num(b.kini) + '</span>', ' ' + sat(rows), a.labelLalu + ': ' + num(b.lalu), mq.vals, tandaBanding(b))
+    + kartuKPI('', '#5B6470', 'Total periode', '<span id="tigaQty">' + num(q) + '</span>', ' ' + sat(rows), num(rows.length) + ' kejadian', null, '')
+    + kartuKPI('', '#A9762A', 'Tonase', num(kg / 1000, 3) + ' ton', '', 'Rata-rata ' + num(kg / (rows.length || 1), 1) + ' kg/kejadian', null, '')
+    + kartuKPI('', '#4F6F52', 'Nilai Kerugian', rupiah(rp), '', (q ? rupiah(rp / q) : 'Rp 0') + ' per ' + sat(rows), null, '')
+    + kartuKPI('', '#8C3B34', 'Defect utama', '<span class="kpi__teks">' + esc(teratas ? teratas.k : '-') + '</span>', '', teratas ? num(teratas.v) + ' ' + sat(rows) + ' (' + num(persen(teratas.v, q), 1) + '%)' : '', null, '')
+    + '</div>';
+  var naik = [['Defect', kunciDefect], ['Item', function(r){ return r.item; }], ['Area', function(r){ return r.area ? 'Area ' + r.area + ' ' + r.plant.replace(/^Plant /, '') : []; }]].map(function(x){
+    return grupKunci(rows, x[1]).map(function(g){ var v = bandingBulan(g.rows, a); return { jenis:x[0], k:g.k, b:v, d:v.kini - v.lalu }; }).filter(function(g){ return g.k !== '(kosong)' && g.d > 0; }).sort(function(m, n){ return n.d - m.d; })[0];
+  }).filter(Boolean);
+  var perhatian = '<div class="insight"><h3>Perlu perhatian, ' + a.label + ' dibanding ' + a.labelLalu + '</h3><ul>' + (naik.length ? naik.map(function(n){
+    return '<li><i style="background:#8C3B34"></i><span>' + n.jenis + ' yang paling naik: <b>' + esc(n.k) + '</b>, ' + num(n.b.lalu) + ' menjadi <b>' + num(n.b.kini) + '</b>.</span></li>'; }).join('')
+    : '<li><i style="background:#4F6F52"></i><span>Tidak ada defect, item, atau area yang naik.</span></li>') + '</ul></div>';
+  return '<div class="utama">' + kpi + perhatian
+    + kartuTren('Tren Kerusakan per Defect', 'Defect asal Produksi, 12 bulan terakhir, dibanding bulan lalu.', rows, grupKunci(rows, kunciDefect), 'Defect')
+    + '<div class="grid grid--2">' + kartu('Pareto Defect Produksi', '', paretoDefect(rows), LEGENDA_PARETO(rows)) + kartu('Pareto Item', '', paretoKolom(rows, 'item'), LEGENDA_PARETO(rows)) + '</div>'
+    + (PLANT === 'semua' && daftarPlant().length > 1 ? kartuTren('Tren per Plant', '', rows, grupKunci(rows, function(r){ return r.plant; }), 'Plant') : '')
+    + '<div class="grid grid--2">' + grafikTrenQA('Tren per Week', perMinggu) + grafikTrenQA('Tren per Bulan', perBln) + '</div>'
+    + kartuArea(rows) + trenArea(rows)
     + '<div class="grid grid--2">'
     +   peringkat('Warna Coretan', 'Coretan', rows, function(r){ return r.warna; }, 10)
     +   peringkat('Top 10 Item', 'Item', rows, function(r){ return r.item; }, 10)
     + '</div>'
-    + grafikTrenQA('Tren per Week', perMinggu)
-    + grafikTrenQA('Tren per Bulan', perBln)
-    + grafikTrenQA('Tren per Tahun', perThn);
+    + (perThn.length > 1 ? grafikTrenQA('Tren per Tahun', perThn) : '') + '</div>';
 }
 
 /* ---- Reject per lokasi: huruf depan rak = area ---- */
@@ -1881,12 +1912,17 @@ function pilihArea(nm){
   if (FILTER.area && FILTER.area[nm]) delete FILTER.area; else { FILTER.area = {}; FILTER.area[nm] = 1; }
   buatFilter(); render();
 }
+function bandingTeks(b, a){
+  if (!b.lalu) return a.label + ': ' + num(b.kini);
+  var d = (b.kini - b.lalu) / b.lalu * 100;
+  return a.label + ': ' + num(b.kini) + (Math.round(d) ? (d > 0 ? ' \u25b2 ' : ' \u25bc ') + num(Math.abs(d)) + '%' : ' tetap');
+}
 function kartuArea(rows){
   if (PRODUK === 'Fitting') return '';
   var daftar = perArea(rows), semua = total(rows, function(r){ return r.qty; });
   var ada = total(daftar, function(a){ return a.q; }), maks = daftar.length ? daftar[0].q : 1;
   if (!daftar.length) return kartu('Reject per Lokasi', '', '<p class="area__info">Belum ada temuan dengan Asal rak. Isi Asal rak di form supaya area terbaca.</p>', '');
-  var plants = {};
+  var plants = {}, acuan = acuanBulan(rows);
   daftar.forEach(function(a){ (plants[a.plant] = plants[a.plant] || []).push(a); });
   var nama = Object.keys(plants).sort();
   var isi = nama.map(function(pl){
@@ -1895,12 +1931,69 @@ function kartuArea(rows){
         var kuat = a.q / maks, d = rekapKunci(a.rows, kunciDefect)[0], rk = rekapKunci(a.rows, function(r){ return r.rak; })[0];
         var dipilih = !!(FILTER.area && FILTER.area[a.area]);
         return '<button type="button" class="area' + (kuat > .55 ? ' area--gelap' : '') + '" aria-pressed="' + dipilih + '" title="Saring area ' + esc(a.area) + '" onclick="pilihArea(&quot;' + escJS(a.area) + '&quot;)" style="--k:' + (kuat > .55 ? 72 + (kuat - .55) / .45 * 28 : 10 + kuat * 45).toFixed(0) + '%">'
-          + '<b>' + esc(a.area) + '</b><span><strong>' + num(a.q) + ' ' + sat() + '</strong> ' + num(persen(a.q, ada), 1) + '%</span>'
-          + '<em>' + esc(d ? d.k : '') + '</em><em>' + rupiahRingkas(a.rp) + ' \u00b7 ' + esc(String(rk.k).replace(/^(CONTOH )?(Rak )?/i, '')) + '</em></button>';
+          + '<b>' + esc(a.area) + '</b><span><strong>' + num(a.q) + ' ' + sat(a.rows) + '</strong> ' + num(persen(a.q, ada), 1) + '%</span>'
+          + '<em>' + esc(d ? d.k : '') + '</em><em>' + rupiahRingkas(a.rp) + ' \u00b7 ' + esc(String(rk.k).replace(/^(CONTOH )?(Rak )?/i, '')) + '</em><em class="area__banding">' + bandingTeks(bandingBulan(a.rows, acuan), acuan) + '</em></button>';
       }).join('') + '</div></div>';
   }).join('');
   return kartu('Reject per Lokasi', 'Area diambil dari huruf depan rak. Ketuk area untuk menyaring.', isi
     + (semua > ada ? '<p class="area__info">' + num(semua - ada) + ' ' + sat() + ' tanpa lokasi rak (mis. Antar Site) tidak masuk peta.</p>' : ''), '');
+}
+/* ---- Tren per kelompok (area, defect, plant): 12 bulan, saling dibandingkan dan terhadap bulan lalu ---- */
+var WARNA_TREN = ['#213A37', '#C0762A', '#A33B32', '#3B6EA5', '#6F8F2F', '#8A5FA3'];
+/** Bulan berurutan tanpa bolong, berakhir di bulan terbaru pada data yang sedang dilihat. */
+function deretBulan(rows, n){
+  var akhir = rows.reduce(function(m, r){ return Math.max(m, r.thn * 12 + r.bln - 1); }, 0), awal = rows.reduce(function(m, r){ return r.thn ? Math.min(m, r.thn * 12 + r.bln - 1) : m; }, akhir), d = [];
+  for (var i = Math.max(awal, akhir - n + 1); i <= akhir; i++) d.push({ i:i, label:BLN[i % 12 + 1] + " '" + String(Math.floor(i / 12)).slice(2) });
+  return d;
+}
+/** Bulan terbaru dibanding bulan sebelumnya. Bila bulan masih berjalan, pembandingnya sampai tanggal yang sama. */
+function acuanBulan(rows){
+  var kini = deretBulan(rows, 1)[0], t = new Date(), berjalan = kini.i === t.getFullYear() * 12 + t.getMonth(), l = kini.i - 1;
+  return { kini:kini.i, sampai:berjalan ? t.getDate() : 31, label:kini.label, labelLalu:BLN[l % 12 + 1] + " '" + String(Math.floor(l / 12)).slice(2) + (berjalan ? ' s.d. tgl ' + t.getDate() : '') };
+}
+function bandingBulan(rows, a){
+  var k = 0, l = 0;
+  rows.forEach(function(r){
+    var i = r.thn * 12 + r.bln - 1;
+    if (i === a.kini) k += +r.qty || 0; else if (i === a.kini - 1 && +String(r.tgl).slice(8, 10) <= a.sampai) l += +r.qty || 0;
+  });
+  return { kini:k, lalu:l };
+}
+function tandaBanding(b){ return b.lalu ? pillDelta(b.kini, b.lalu) : b.kini ? '<span class="delta delta--up">baru</span>' : '<span class="delta delta--flat">0</span>'; }
+/** grup: [{ k, rows }]. Grafik memuat 6 teratas, tabel memuat semuanya. */
+function kartuTren(judul, ket, rows, grup, kepala){
+  if (!grup.length) return '';
+  var bln = deretBulan(rows, 12), a = acuanBulan(rows);
+  grup = grup.map(function(g){
+    var p = {}; g.rows.forEach(function(r){ var i = r.thn * 12 + r.bln - 1; p[i] = (p[i] || 0) + (+r.qty || 0); });
+    return { k:g.k, sat:sat(g.rows), deret:bln.map(function(b){ return p[b.i] || 0; }), b:bandingBulan(g.rows, a), q:total(g.rows, function(r){ return r.qty; }) };
+  }).sort(function(x, y){ return y.q - x.q; });
+  var atas = grup.slice(0, 6), W = lebarGrafik(), H = 230, x0 = 46, x1 = W - 16, y0 = 14, y1 = H - 30;
+  var sk = skala(Math.max.apply(null, atas.map(function(g){ return Math.max.apply(null, g.deret); }).concat([1]))), langkah = (x1 - x0) / Math.max(1, bln.length - 1);
+  var titikX = function(i){ return bln.length > 1 ? x0 + langkah * i : (x0 + x1) / 2; };
+  var svg = svgBuka(W, H, 260) + sumbuY(x0, x1, y0, y1, sk, function(v){ return num(v); });
+  var lompat = Math.ceil(bln.length / Math.max(3, Math.floor((x1 - x0) / 58)));
+  bln.forEach(function(b, i){ if ((bln.length - 1 - i) % lompat === 0) svg += labelX(b.label, Math.min(titikX(i), x1 - 12), H - 8, false); });
+  atas.slice().reverse().forEach(function(g){
+    var c = WARNA_TREN[atas.indexOf(g)], pts = g.deret.map(function(v, i){ return [titikX(i), y1 - v / sk.max * (y1 - y0)]; });
+    svg += '<path d="' + garisPolos(pts) + '" fill="none" stroke="' + c + '" stroke-width="2.4" stroke-linejoin="round" stroke-linecap="round"/>';
+    pts.forEach(function(p, i){ svg += '<circle cx="' + p[0].toFixed(1) + '" cy="' + p[1].toFixed(1) + '" r="' + (i === pts.length - 1 ? 4 : 2.4) + '" fill="' + c + '"><title>' + esc(g.k) + ', ' + bln[i].label + ': ' + num(g.deret[i]) + ' ' + g.sat + '</title></circle>'; });
+  });
+  var jml = total(grup, function(g){ return g.b.kini; });
+  var tabel = '<div class="tren__tabel"><table><thead><tr><th>' + kepala + '</th><th>' + a.label + '</th><th>' + a.labelLalu.replace(' s.d.', '<br>s.d.') + '</th><th>Naik/turun</th><th>Porsi</th></tr></thead><tbody>'
+    + grup.map(function(g, i){
+      return '<tr><td>' + (i < 6 ? '<i style="background:' + WARNA_TREN[i] + '"></i>' : '<i></i>') + esc(g.k) + '</td><td><b>' + num(g.b.kini) + '</b> <small>' + g.sat + '</small></td><td>' + num(g.b.lalu) + '</td><td>' + tandaBanding(g.b) + '</td><td>' + num(persen(g.b.kini, jml), 1) + '%</td></tr>';
+    }).join('') + '</tbody></table></div>';
+  return kartu(judul, ket, '<div class="tren"><div class="tren__grafik">' + svg + '</svg></div>' + tabel + '</div>', '');
+}
+function grupKunci(rows, kunci){
+  var p = {};
+  rows.forEach(function(r){ [].concat(kunci(r)).forEach(function(k){ k = k || '(kosong)'; (p[k] = p[k] || []).push(r); }); });
+  return Object.keys(p).map(function(k){ return { k:k, rows:p[k] }; });
+}
+function trenArea(rows){
+  var grup = perArea(rows).map(function(a){ return { k:a.nama, rows:a.rows }; });
+  return grup.length ? kartuTren('Tren per Area', 'Tiap garis satu area, 12 bulan terakhir. Tabel membandingkan dengan bulan lalu dan area lain.', rows, grup, 'Area') : '';
 }
 /* ---- Tampilan utama: isi mode TV, disusun mengalir untuk HP dan desktop ---- */
 /* ---- Reject Antar Site: plant pengirim mana yang paling banyak menyumbang ---- */
@@ -1912,22 +2005,30 @@ function blokAntarSite(rows){
   var antar = barisAntar(rows);
   if (!antar.length) return '';
   return '<div class="grid grid--3 antar">'
-    + kartu('Antar Site: Pareto Plant Pengirim', num(total(antar, function(r){ return r.qty; })) + ' ' + sat() + ' reject dari kiriman plant lain, '
+    + kartu('Antar Site: Pareto Plant Pengirim', num(total(antar, function(r){ return r.qty; })) + ' ' + sat(antar) + ' reject dari kiriman plant lain, '
         + rupiahRingkas(total(antar, function(r){ return r.rp; })) + '.', grafikPareto(pengirimAntar(antar, M().get).slice(0, 8), 400), '')
-    + kartu('Antar Site: Pareto Jenis Defect', 'Defect pada barang kiriman antar plant.', grafikPareto(kelompokDefect(antar, M().get).slice(0, 6), 400), '')
+    + kartu('Antar Site: Pareto Jenis Defect', 'Defect pada barang kiriman antar plant.', paretoDefect(antar, 6, 400), '')
     + kartuAntarSite(rows)
     + '</div>';
 }
-function LEGENDA_PARETO(){ return legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]); }
+function LEGENDA_PARETO(rows){
+  return legenda((sat(rows) === 'btg/bx' ? [{ c:'#8C3B34', n:'BTG' }, { c:WARNA_BX, n:'BX' }] : [{ c:'#8C3B34', n:sat(rows).toUpperCase() }]).concat([{ c:'#4F6F52', n:'Kumulatif %' }]));
+}
+function LEGENDA_TREN(rows, warna){
+  return legenda((sat(rows) === 'btg/bx' ? [{ c:warna, n:'BTG' }, { c:WARNA_BX, n:'BX' }] : [{ c:warna, n:sat(rows).toUpperCase() }]).concat([{ c:'#A9762A', n:'Nilai (Rp)' }]));
+}
+function paretoDefect(rows, n, W){ return grafikPareto(pisahBox(rows, kelompokDefect(rows, M().get), kunciDefect).slice(0, n || 8), W); }
+function paretoKolom(rows, key, n, W){ return grafikPareto(pisahBox(rows, kelompok(rows, key, M().get), function(r){ return r[key]; }).slice(0, n || 8), W); }
 function dashboardUtama(rows, years, banyakTahun){
   return '<div class="utama">' + blokKPI(rows, banyakTahun)
     + kartuArea(rows)
+    + trenArea(rows)
     + blokSorotan(rows, banyakTahun)
     + '<div class="grid grid--2">'
-    +   kartu('Pareto Jenis Defect', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), LEGENDA_PARETO())
-    +   kartu('Pareto Jenis Handling', '', grafikPareto(kelompok(rows, 'kat', M().get).slice(0, 8)), LEGENDA_PARETO())
+    +   kartu('Pareto Jenis Defect', '', paretoDefect(rows), LEGENDA_PARETO(rows))
+    +   kartu('Pareto Jenis Handling', '', paretoKolom(rows, 'kat'), LEGENDA_PARETO(rows))
     + '</div>' + blokAntarSite(rows) + '<div class="grid grid--2">'
-    +   kartu('Tren per Bulan', '', grafikTrenBulanan(rows), legenda([{ c:'#213a37', n:M().nama }, { c:'#A9762A', n:'Nilai (Rp)' }]))
+    +   kartu('Tren per Bulan', '', grafikTrenBulanan(rows), LEGENDA_TREN(rows, '#314745'))
     +   (banyakTahun ? kartu('Perbandingan Tahun', '', grafikKelompok(BLN.slice(1), years.map(function(y, i){
           return { nama:String(y), warna:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], data:BLN.slice(1).map(function(_, b){ return total(rows.filter(function(r){ return r.thn === y && r.bln === b + 1; }), M().get); }) };
         })), legenda(years.map(function(y, i){ return { c:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], n:String(y) }; }))) : kartuAsal(rows))
@@ -2377,17 +2478,23 @@ function blokKPI(rows, banyakTahun){
   function sebelum(a){ return a.length > 1 ? a[a.length - 2] : 0; }
   var bulanTerakhir = mq.labels.length ? mq.labels[mq.labels.length - 1] : '—';
 
+  // Semua produk: batang dan box tampil berdampingan, tanpa perlu memilih filter
+  var dua = sat(rows) !== 'btg/bx' ? '' : [['btg', 'Pipa (BTG)', '#314745'], ['BX', 'Fitting (BX)', WARNA_BX]].map(function(x){
+    var b = rows.filter(function(r){ return (r.uom === 'BX') === (x[0] === 'BX'); }), m = perBulan(b, function(r){ return r.qty; });
+    return kartuKPI('', x[2], x[1], num(total(b, function(r){ return r.qty; })), ' ' + x[0], num(total(b, function(r){ return r.kg; }) / 1000, 3) + ' ton · ' + rupiahRingkas(total(b, function(r){ return r.rp; })), m.vals, pillDelta(akhir(m.vals), sebelum(m.vals)));
+  }).join('');
   var html = '<div class="kpis">'
-    + kartuKPI('&#9636;', '#314745', 'Total Reject ' + (PRODUK || ''), '<span id="tigaQty">' + num(q) + '</span>', ' ' + sat(),
+    + kartuKPI('&#9636;', '#314745', (PRODUK ? 'Total Reject ' + PRODUK : 'Total Qty'), '<span id="tigaQty">' + num(q) + '</span>', ' ' + sat(),
         num(rows.length) + ' kejadian · ' + bulanTerakhir, mq.vals, pillDelta(akhir(mq.vals), sebelum(mq.vals)))
+    + dua
     + kartuKPI('&#9670;', '#A9762A', 'Tonase', '<span id="tigaTon">' + num(kg / 1000, 3) + ' ton</span>', '',
         'Rata-rata ' + num(kg / (rows.length || 1), 1) + ' kg/kejadian', mk.vals,
         pillDelta(akhir(mk.vals), sebelum(mk.vals)))
     + kartuKPI('Rp', '#4F6F52', 'Nilai Kerugian', '<span id="tigaRp">' + (SATU_LAYAR ? rupiahRingkas(rp) : rupiah(rp)) + '</span>', '',
         (q ? rupiah(rp / q) : 'Rp 0') + ' per ' + sat(), mr.vals, pillDelta(akhir(mr.vals), sebelum(mr.vals)))
-    + kartuKPI('&#9201;', '#5B6470', 'Rata-rata Harian', num(q / nHari, 1), ' ' + sat(),
+    + (dua ? '' : kartuKPI('&#9201;', '#5B6470', 'Rata-rata Harian', num(q / nHari, 1), ' ' + sat(),
         nHari + ' hari ada temuan', null,
-        '<span class="delta delta--flat">' + num(q / nHari * 30) + ' /bln</span>');
+        '<span class="delta delta--flat">' + num(q / nHari * 30) + ' /bln</span>'));
 
   if (banyakTahun) {
     var ys = RAW.years, kini = ys[ys.length - 1], lalu = ys[ys.length - 2];
@@ -2513,6 +2620,7 @@ function grafikTrenBulanan(rows){
   var m  = perBulan(rows, M().get);
   var mr = perBulan(rows, function(r){ return r.rp; });
   return grafikTren(m.labels, m.vals, METRIC === 'rp' ? null : mr.vals, {
+    bx         : sat(rows) === 'btg/bx' ? perBulan(rows, function(r){ return r.uom === 'BX' ? M().get(r) : 0; }).vals : null,
     judulBatang: function(v){ return M().fmt(v); },
     judulGaris : function(v){ return rupiah(v); },
     fmtY       : ringkas
@@ -2704,7 +2812,7 @@ function isiTabel(){
   KOLOM.filter(function (c){ return !(fitting && c[0] === 'warna'); }).forEach(function(c){
     var angka = ['qty','kg','rp'].indexOf(c[0]) >= 0;
     h += '<th class="' + (angka ? 'is-num' : '') + '" onclick="urutkan(&quot;' + c[0] + '&quot;)">'
-      +  (c[0] === 'qty' ? (sat() === 'BX' ? 'BX' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
+      +  (c[0] === 'qty' ? ({ BX:'BX', btg:'Btg' }[sat()] || 'btg/bx') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
   });
   h += '</tr></thead><tbody>';
   tampil.forEach(function(r){
@@ -2751,6 +2859,20 @@ function exportCSV(){
   var hariIni = new Date(kini - kini.getTimezoneOffset() * 60000).toISOString().slice(0, 10);
   a.download = 'reject_pipa_LA_' + hariIni + '.csv';
   a.click();
+}
+
+/* ---- Ringkasan teks untuk WhatsApp: angka utama dan catatan yang sedang tampil ---- */
+function teksRingkasan(){
+  var bersih = function(el){ return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
+  var kpi = [].map.call(document.querySelectorAll('#content .kpi'), function(k){ var d = bersih(k.querySelector('.delta')); return '\u2022 ' + bersih(k.querySelector('.kpi__label')) + ': *' + bersih(k.querySelector('.kpi__value')) + '*' + (/%/.test(d) ? ' (' + d + ')' : ''); });
+  var catatan = [].map.call(document.querySelectorAll('#content .insight li'), function(x){ return '- ' + bersih(x); });
+  var saring = Object.keys(FILTER).filter(function(d){ return Object.keys(FILTER[d]).length; }).map(function(d){ return DIMS.filter(function(x){ return x.key === d; })[0].label + ': ' + Object.keys(FILTER[d]).map(function(v){ return labelNilai(d, v); }).join(', '); });
+  return ['*RINGKASAN REJECT*', (PLANT === 'semua' ? 'Semua Plant' : PLANT) + (PRODUK ? ', ' + PRODUK : ''), document.getElementById('scope').textContent].concat(saring, [''], kpi, catatan.length ? ['', '*Catatan*'] : [], catatan).join('\n');
+}
+function bagikan(tombol){
+  var teks = teksRingkasan(), selesai = function(p){ tombol.textContent = p; setTimeout(function(){ tombol.textContent = "Bagikan"; }, 2500); };
+  if (navigator.share && matchMedia('(pointer:coarse)').matches) return navigator.share({ text:teks }).catch(function(){});
+  navigator.clipboard.writeText(teks).then(function(){ selesai('Disalin'); }, function(){ selesai('Gagal'); });
 }
 
 /* ---- Jalan ---- */
@@ -2802,7 +2924,7 @@ reload(false);
   function rapikan(){
     var aktif = 0;
     for (var d in FILTER) aktif += Object.keys(FILTER[d]).length;
-    tombol.textContent = [PRODUK, PLANT === 'semua' ? 'Semua Plant' : PLANT,
+    tombol.textContent = [PRODUK || 'Semua Produk', PLANT === 'semua' ? 'Semua Plant' : PLANT,
       aktif ? aktif + ' filter' : ''].filter(Boolean).join(' · ');
 
     var isi = document.getElementById('content');
@@ -2948,7 +3070,7 @@ body:not(.satu-layar) .utama .donut{gap:12px}
 .area__plant+.area__plant{margin-top:8px}.area__plant h4{margin:0 0 4px;font-size:12.5px;font-weight:600;color:var(--muted)}
 .area__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:6px}
 .area{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;width:100%;min-height:0;padding:7px 10px;border:1px solid transparent;border-radius:10px;background:color-mix(in srgb,#213a37 var(--k),#eef3f1);color:#15211f;font:inherit;text-align:left;cursor:pointer}
-.area b{grid-row:1/4;min-width:26px;font-size:26px;line-height:1;text-align:center}
+.area b{grid-row:1/5;min-width:26px;font-size:26px;line-height:1;text-align:center}
 .area span,.area em{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.35;font-style:normal}.area strong{font-size:13.5px}
 .area--gelap{color:#fff}.area[aria-pressed=true]{outline:3px solid #a9762a;outline-offset:1px}
 .area__info{margin:6px 0 0;font-size:12px;color:var(--muted)}
@@ -2963,12 +3085,34 @@ body:not(.satu-layar) .utama .donut{gap:12px}
   body:not(.satu-layar) .utama{gap:6px}body:not(.satu-layar) .utama .grid{gap:6px}
   body:not(.satu-layar) .utama .kpis{grid-template-columns:1fr 1fr;margin:0}
   body:not(.satu-layar) .utama .kpis>.kpi,body:not(.satu-layar) .utama .kpis>.kpi:first-child{margin:0;padding:8px 12px}
-  body:not(.satu-layar) .utama .kpis>.kpi:nth-child(5){grid-column:1/-1}
   body:not(.satu-layar) .utama .kpi__value,body:not(.satu-layar) .utama .kpis>.kpi:first-child .kpi__value{font-size:clamp(15px,4.9vw,20px)}
   body:not(.satu-layar) .utama .kpi__spark{display:none}
   body:not(.satu-layar) .utama .insight ul{grid-template-columns:minmax(0,1fr)}
   .area__grid{grid-template-columns:1fr 1fr}
+  body:not(.satu-layar) #rowinfo{display:none}
+  body:not(.satu-layar) .hero__aksi{flex-wrap:nowrap;width:100%}body:not(.satu-layar) .hero__aksi .btn{flex:1 1 auto;min-height:40px!important;height:40px;padding:0 6px;font-size:13px;white-space:nowrap}
+  body:not(.satu-layar) .utama .kpis>.kpi:last-child:nth-child(odd){grid-column:1/-1}
+  .tren__tabel small,.tren__tabel :is(th,td):last-child{display:none}.tren__tabel :is(th,td){font-size:12.5px!important;padding:6px 4px!important}
 }
+@media screen and (max-width:340px){body:not(.satu-layar) .hero__aksi{flex-wrap:wrap}}
+.toolbar__label:has(+.seg[style*=none]){display:none}
+@media print{
+  @page{size:A4;margin:10mm}
+  *{-webkit-print-color-adjust:exact;print-color-adjust:exact}
+  .toolbar,.hero__aksi,.btn,.hp-lagi,.lompat,.tv-exit,#quality{display:none!important}
+  body:not(.satu-layar) .utama{display:block}body:not(.satu-layar) .utama>*{margin-bottom:8px!important}
+  body:not(.satu-layar) .utama .grid{display:grid;grid-template-columns:1fr 1fr}body:not(.satu-layar) .utama .kpis{grid-template-columns:repeat(3,1fr);grid-auto-flow:row}
+  .card,.insight,.kpis{break-inside:avoid;box-shadow:none!important}.tren__tabel{max-height:none;overflow:visible}
+  .insight li:nth-child(n+4){display:list-item!important}
+  #content .utama ~ *{display:none!important}
+  body:not(.satu-layar) .kpis>.kpi:first-child :is(.kpi__value,.kpi__label,.kpi__note,.kpi__value *){color:#fff!important}
+}
+/* tren per kelompok */
+.tren{display:grid;gap:8px}.tren__grafik{min-width:0}.tren__tabel{max-height:290px;overflow:auto}
+.tren__tabel table{width:100%;border-collapse:collapse;font-size:12.5px}.tren__tabel :is(th,td){padding:5px 6px!important;text-align:right;white-space:nowrap;border-bottom:1px solid var(--line)}
+.tren__tabel th{position:sticky;top:0;background:#fff;font-size:12px!important}.tren__tabel :is(th,td):first-child{text-align:left;white-space:normal}.tren__tabel td i{display:inline-block;width:9px;height:9px;margin-right:6px;border-radius:50%}
+.tren__tabel small{color:var(--muted);font-size:11px}.area__banding{font-weight:600!important}.kpi__teks{font-size:15px;white-space:normal;line-height:1.25;display:block}
+@media screen and (min-width:900px){.tren{grid-template-columns:minmax(0,1.25fr) minmax(0,1fr);align-items:center}}
 </style>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
 <script>
