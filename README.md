@@ -6,7 +6,7 @@ Tes versi baru: `npm ci` di `web/` dan `server/`, `npm test` di `server/` (Postg
 
 Form temuan reject pipa dan fitting per plant. Satu file HTML, tanpa build: buka `form-reject_versi_4.html` di browser.
 
-Peran: PIC (input), SPV (edit dan hapus di plant-nya), Admin (semua data dan master), SPV QA (reject Produksi), Manager (dashboard), Teknisi (sambungan). Tidak ada tahap validasi: temuan langsung sah.
+Peran: PIC (input; bisa memperbaiki miliknya sendiri selama 24 jam), SPV (edit dan hapus di plant-nya), Admin (semua data dan master), SPV QA (reject Produksi), Manager (dashboard), Teknisi (sambungan). Tidak ada tahap validasi: temuan langsung sah.
 
 Pada versi lama, data disimpan di `localStorage` perangkat, tanpa server, login, atau sinkronisasi antar HP. Versi `web/` bisa memakai server di `server/` untuk login dan sinkronisasi.
 
@@ -18,4 +18,8 @@ Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), 
 
 ## Sambungan Google Sheet (mode online)
 
-Masuk sebagai **Teknisi** → Setting → salin script ke Google Sheet (Ekstensi → Apps Script) → Deploy → tempel link → Tes dan simpan. Inputan masuk ke sheet `Data`; master item dan jenis defect diambil otomatis dari `Master` dan `Jenis_defect`. Login, user, dan setelan lain tetap di Supabase.
+Masuk sebagai **Teknisi** → Setting → **Excel & Sheet** → ikuti tiga langkahnya: salin script, pasang di Google Sheet, tempel link. Tombol siapkan membuat tab yang belum ada. Inputan masuk ke tab `Data`; master diambil otomatis dari tab `Jenis_item`, `Master`, `Jenis_defect`, `Kategori_defect`, `Rak`, dan `Coretan`. Login, user, PIN, plant, dan PIC tetap di Supabase.
+
+## Login
+
+PIC, SPV, dan SPV QA memilih plant, memilih nama, lalu memasukkan PIN 6 angka. PIN dibuat Admin di Setting → User (bisa sekaligus untuk semua, hasilnya diunduh sebagai Excel). Admin, Manager, dan Teknisi memakai kata sandi. Salah 10 kali: terkunci 15 menit. Daftar nama terlihat oleh siapa pun yang membuka alamat aplikasi.

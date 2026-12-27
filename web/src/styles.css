@@ -824,3 +824,44 @@ dialog.detail>p{margin:4px 0;font-size:13px;color:var(--mut)}
   .go,.act .ok{min-height:40px}.simpan{margin-top:8px}
 }
 .badge.area{background:#e0ece8;color:var(--head)}.badge.area::before{content:none}
+
+/* ===== Setting: jenis item, master satu file, sambungan Sheet ===== */
+.jn{display:flex;align-items:center;gap:8px;border-top:1px solid var(--hair)}.jn .sw{flex:1;min-width:0;border:0}.jn .sw span{min-width:0;overflow-wrap:anywhere}.jn .sw small{display:block;color:var(--mut)}
+.jn .del{flex:none;display:grid;place-items:center;min-width:40px;height:40px;min-height:40px;padding:0 8px;border:0;background:none;color:var(--bad);font-size:13px;font-weight:600}.jn .del.yakin{background:var(--bad);color:#fff}
+.jn .del svg,.tr .del svg{width:18px;height:18px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linecap:round;stroke-linejoin:round}
+.jenisbaru{display:grid;gap:8px;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}.jenisbaru label{margin:0;font-size:13px}.jenisbaru :is(input,select){display:block;width:100%;margin-top:3px}
+.jenisitem .tautan{width:100%;min-height:40px;border:0;background:none;color:var(--head);text-decoration:underline;font-size:13px}
+.duatombol{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:8px}
+.duatombol :is(button,label,a){position:relative;display:flex;align-items:center;justify-content:center;min-height:44px;margin:0;padding:0 10px;border:1px solid var(--line);border-radius:11px;background:#fff;color:var(--fg);font-size:13.5px;font-weight:600;text-align:center;text-decoration:none;cursor:pointer}
+.duatombol label{background:var(--head);border-color:var(--head);color:#fff}.duatombol label:focus-within{outline:3px solid var(--brass);outline-offset:2px}.duatombol input{position:absolute;inset:0;width:100%!important;height:100%!important;opacity:0;cursor:pointer}
+.semuamaster .laporan{margin:10px 0 0}.teknis p.laporan{font-weight:500}
+.langkahsheet{margin:4px 0 0;padding-left:20px;font-size:13.5px;line-height:1.5}.langkahsheet li+li{margin-top:12px}.langkahsheet :is(button,input){margin-top:6px!important}
+@media(max-width:899px){.jn .del{height:44px;min-height:44px;min-width:44px}}
+@media(min-width:900px){.daftarjenis{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}.jenisbaru{grid-template-columns:1.4fr 1fr 1.4fr auto;align-items:end}#p2 .jenisbaru .add{margin:0;padding:0 16px}#p2 .tabs{grid-template-columns:repeat(8,minmax(0,1fr))}#p2 .pilihplant{margin-top:8px}}
+
+/* ===== Layar masuk ===== */
+.masuk{box-sizing:border-box;max-width:440px;min-height:100dvh;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+.masuk h2{margin:8px 0 2px;font-size:21px;letter-spacing:-.02em}.masuk h3{margin:10px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
+.merek{display:flex;align-items:center;gap:10px}.merek img{width:40px;height:40px;border-radius:11px}.merek div{flex:1;min-width:0}.merek b{display:block;font-size:16px}.merek small{color:var(--mut);font-size:13px}.merek button{min-height:44px;padding:0 14px;font-size:13.5px;font-weight:600}
+.pilihan1{display:grid;gap:8px}.pilihan1 button{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 18px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left}.pilihan1 b{font-size:17px}.pilihan1 small{color:var(--mut);font-size:13px}
+.masuk>input[type=search]{min-height:46px;border-radius:13px;background:#fff}
+.orang{display:grid;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--hair)}
+.orang button{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;border:0;border-radius:0;background:none;text-align:left}.orang button+button{border-top:1px solid var(--hair)}.orang button:disabled{opacity:.55}
+.orang span{min-width:0}.orang b{display:block;font-size:15.5px;overflow-wrap:anywhere}.orang small{font-size:12.5px;color:var(--mut)}
+:is(.orang,.siapa) i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#e0ece8;color:var(--head);font-size:14px;font-weight:700;font-style:normal}
+.masuk .tautan{margin-top:auto;min-height:44px;border:0;background:none;color:var(--head);text-decoration:underline;font-size:13.5px}
+.masuk .kembali{align-self:flex-start;min-height:44px;padding:0 12px 0 0;border:0;background:none;color:var(--head);font-weight:600}
+.masuk .muat{margin:4px 0;text-align:center;font-size:13.5px;color:var(--mut)}.gagalmuat{padding:16px;border-radius:16px;background:#fff;text-align:center}.gagalmuat p{margin:0 0 8px}
+.siapa{display:grid;justify-items:center;gap:2px;text-align:center}.siapa i{width:56px;height:56px;margin-bottom:4px;font-size:20px}.siapa b{font-size:18px}.siapa small{color:var(--mut);font-size:13.5px}
+.tanya{margin:6px 0 0;text-align:center;font-weight:500}.titik{display:flex;justify-content:center;gap:14px;padding:8px 0}.titik span{width:14px;height:14px;border:2px solid var(--head);border-radius:50%}.titik .isi{background:var(--head)}
+.titik.salah{animation:goyang .3s}.titik.salah span{border-color:var(--bad)}@keyframes goyang{25%{translate:-7px 0}75%{translate:7px 0}}
+.pin .err{min-height:20px;margin:0;text-align:center;font-weight:600}
+.tombolpin{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(300px,100%);margin:0 auto}.tombolpin button{height:60px;border:0;border-radius:18px;background:#fff;font-size:24px;font-weight:600;box-shadow:0 1px 2px #10201d14}
+.pinbaru{margin-top:8px;padding:10px;border-radius:12px;background:#eef3f1}.pinbaru table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:8px}.pinbaru :is(td,th){padding:5px 4px;text-align:left;border-bottom:1px solid var(--line)}.pinbaru td:last-child{font-variant-numeric:tabular-nums;letter-spacing:.08em}
+body:has(.masuk){padding-left:0;background:#f1f4f3}
+.badge.antre{background:#fff1cc;color:#6b4e00}.badge.antre::before{content:none}
+.sync button{min-height:32px;padding:0 10px;font-size:13px;font-weight:600}
+body:has(.masuk)::after{content:none}
+.masuk.login{border:0;background:none}
+.siap .tautan{width:100%;min-height:36px;border:0;background:none;color:var(--head);text-decoration:underline;font-size:13px}
+.sisa{margin:0 0 12px;padding:10px 12px;border:1px solid #d9b06a;border-radius:12px;background:#fdf6e9;color:#5c3d0c;font-size:13.5px;line-height:1.45}

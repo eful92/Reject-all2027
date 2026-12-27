@@ -1,13 +1,13 @@
 # Status pengembangan
 
-## Sambungan Google Sheet (2026-12-26)
+## Mode online (2026-12-28)
 
-Selesai dan diuji dengan PostgreSQL lokal serta Apps Script tiruan. **Belum diuji dengan Google Sheet dan Supabase sungguhan**, karena mode online belum di-deploy. Yang harus dilakukan pemilik:
+Selesai dan diuji dengan PostgreSQL lokal, fungsi Vercel yang dijalankan lokal (database kosong), serta Apps Script tiruan. **Belum diuji di Vercel, Supabase, Google Sheet, dan HP sungguhan**, karena mode online belum di-deploy. Yang harus dilakukan pemilik:
 
 1. Ubah file rekap `.xlsx` menjadi Google Sheets (File → Save as Google Sheets).
 2. Deploy sekali ke Vercel dengan project Supabase baru ([MIGRASI.md](MIGRASI.md)).
-3. Admin mengatur sandi akun Teknisi di Setting → User.
-4. Teknisi membuka Setting, menyalin script ke Sheet, lalu menempel link Web app.
+3. Admin mengisi user, membuat PIN sekaligus, dan mengatur sandi akun Teknisi di Setting → User.
+4. Teknisi membuka Setting → Excel & Sheet dan mengikuti tiga langkahnya.
 
 ## Keterbatasan versi lama (`form-reject_versi_4.html`)
 

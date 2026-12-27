@@ -1,9 +1,10 @@
-import { lazy, Suspense, useEffect, useRef, useState, type FormEvent } from 'react';
+import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allRecords, db, getKv, getMaster, putKv } from './db';
 import { dalamBagian, kelola, TEKNISI, users, type Role, type User } from './domain';
-import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from './sync';
+import { api, belumTerkirim, importLocal, logout, ONLINE_MODE, sync, type Session } from './sync';
 import Input from './pages/Input';
+import Login from './pages/Login';
 import { useUpdate } from './update';
 import { useHp } from './layar';
 
@@ -32,9 +33,11 @@ export default function App() {
     refetchInterval: 30000, refetchOnReconnect: 'always', refetchOnWindowFocus: true,
     queryFn: async () => {
       try { await sync(); } finally { await qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); }
-      return (await (await db).getAll('outbox')).map(o => o.error || '');
+      return true;
     },
   });
+  // dibaca terpisah dari sinkron: jumlahnya tetap tampil saat server tidak bisa dihubungi
+  const antrean = useQuery({ queryKey: ['antrean'], enabled: ONLINE_MODE, queryFn: async () => (await (await db).getAll('outbox')).map(o => ({ by: o.by, error: o.error || '' })) }).data?.filter(o => o.by === session?.nama);
   const notice = useQuery({ queryKey: ['notice'], queryFn: async () => (await getKv<string>('notice')) || '' }).data;
   const [tab, setTab] = useState<number | null>(null);
   const [toast, setToast] = useState('');
@@ -63,15 +66,20 @@ export default function App() {
   };
   const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant && dalamBagian(user, r) : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
-  const pending = status.data?.length ?? 0;
-  const ditolak = status.data?.find(Boolean);
+  const pending = antrean?.length ?? 0;
+  const ditolak = antrean?.find(o => o.error)?.error;
   // HP: Input menjadi tombol utama di tengah dock
   const urutan = hp && boleh.includes(0) ? [1, 0] : [0, 1, 2, 3].filter(i => boleh.includes(i));
   const konteks = user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`;
   const kontrolAkun = session ? (
     <>
-      <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => { setGantiSandi(!gantiSandi); setAkun(false); if (hp) scrollTo(0, 0); }}>{hp ? 'Ganti kata sandi' : 'Sandi'}</button>
-      <button id="akun" onClick={async () => { await logout(); setTab(null); setGantiSandi(false); setAkun(false); qc.invalidateQueries(); }}>Keluar{hp ? '' : ` (${user.nama})`}</button>
+      <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => { setGantiSandi(!gantiSandi); setAkun(false); if (hp) scrollTo(0, 0); }}>{session.pin ? 'Ganti PIN' : hp ? 'Ganti kata sandi' : 'Sandi'}</button>
+      <button id="akun" onClick={async () => {
+        // HP dipakai bergantian: coba kirim dulu, dan jangan sampai PIC keluar tanpa tahu masih ada yang tertinggal
+        if (pending) await sync().catch(() => {});
+        const sisa = (await belumTerkirim()).find(x => x.nama === user.nama)?.n;
+        if (sisa && !confirm(`${sisa} data belum terkirim. Data tetap aman di HP ini, tetapi baru terkirim setelah ${user.nama} masuk lagi di HP ini. Tetap keluar?`)) return;
+        await logout(); setTab(null); setGantiSandi(false); setAkun(false); qc.invalidateQueries(); }}>Keluar{hp ? '' : ` (${user.nama})`}</button>
     </>
   ) : (
     <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); setAkun(false); qc.invalidateQueries({ queryKey: ['user'] }); }}>
@@ -93,7 +101,8 @@ export default function App() {
       <main>
         {session && (pending > 0 || status.isError) && (
           <p className="sync" role="status">
-            {ditolak ? `Server menolak: ${ditolak}` : pending ? `${pending} perubahan menunggu dikirim.` : 'Belum tersambung ke server. Data tetap bisa dipakai.'}
+            {ditolak ? `Server menolak: ${ditolak}` : pending ? `${pending} perubahan tersimpan di HP, menunggu dikirim. Terkirim otomatis saat tersambung.` : 'Belum tersambung ke server. Data tetap bisa dipakai.'}
+            {' '}<button type="button" disabled={status.isFetching} onClick={() => status.refetch()}>{status.isFetching ? 'Mengirim…' : 'Coba sekarang'}</button>
           </p>
         )}
         {notice && <button className="sync" onClick={async () => { await putKv('notice', ''); qc.invalidateQueries({ queryKey: ['notice'] }); }}>{notice} (tutup)</button>}
@@ -102,9 +111,9 @@ export default function App() {
             try { setToast(`${await importLocal()} data lama diunggah.`); changed(); } catch (e) { setToast(`Unggah gagal: ${(e as Error).message}`); }
           }}>Unggah data lama di HP ini</button>
         )}
-        {session && gantiSandi && <GantiSandi onDone={() => { setGantiSandi(false); setToast('Kata sandi diganti.'); }} />}
+        {session && gantiSandi && <GantiSandi pin={!!session.pin} onDone={() => { setGantiSandi(false); setToast(session.pin ? 'PIN diganti.' : 'Kata sandi diganti.'); }} />}
         {/* Input tetap terpasang supaya isian tidak hilang saat pindah tab */}
-        {boleh.includes(0) && <Input key={user.nama} hidden={aktif !== 0} master={master} user={user} onSaved={msg => { setToast(msg); changed(); }} />}
+        {boleh.includes(0) && <Input key={user.nama} hidden={aktif !== 0} master={master} user={user} onSaved={msg => { setToast(ONLINE_MODE && !navigator.onLine ? 'Temuan tersimpan di HP. Terkirim otomatis saat ada sinyal.' : msg); changed(); }} />}
         {[1, 2, 3].filter(pernah).map(i => (
           <div key={`${user.nama}:${i}`} className="halaman" hidden={aktif !== i}>
             <Suspense fallback={<p className="empty">Memuat…</p>}>
@@ -112,6 +121,7 @@ export default function App() {
               {i === 1 && user.peran !== 'SPV QA' && <Data records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
                 setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
+                buatPin={session ? async () => (await (await api('/pin/massal', { method: 'POST' })).json()).user : undefined}
                 akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
               {i === 3 && <Dashboard key={user.nama} records={user.peran === 'SPV' ? records.filter(r => dalamBagian(user, r)) : records} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : user.peran === 'Manager' ? '@manager' : ''} aktif={aktif === 3} />}
             </Suspense>
@@ -147,45 +157,10 @@ export default function App() {
   );
 }
 
-function Login({ onDone }: { onDone: () => void }) {
+function GantiSandi({ pin, onDone }: { pin: boolean; onDone: () => void }) {
   const [err, setErr] = useState('');
-  const [lupa, setLupa] = useState(false);
-  const [busy, setBusy] = useState(false);
-  const [lihat, setLihat] = useState(false);
-  const server = useQuery({ queryKey: ['health'], queryFn: async () => { await api('/health'); return true; }, networkMode: 'always', staleTime: 0, retry: 1 });
-  const submit = async (e: FormEvent<HTMLFormElement>) => {
-    e.preventDefault();
-    const f = new FormData(e.currentTarget);
-    setBusy(true); setErr('');
-    const nama = String(f.get('nama')).trim(), password = String(f.get('password'));
-    try {
-      if (lupa) await api('/lupa', { method: 'POST', body: JSON.stringify({ nama, kode: f.get('kode'), baru: password }) });
-      await login(nama, password); onDone();
-    }
-    catch (x) { setErr((x as Error).message); }
-    finally { setBusy(false); }
-  };
-  return (
-    <form className="login" onSubmit={submit}>
-      <h2>{lupa ? 'Lupa password' : 'Masuk'}</h2>
-      <p role="status" className={server.isError ? 'err' : ''}>{server.isError ? `Server belum tersambung: ${server.error.message}` : server.data ? 'Server tersambung.' : 'Memeriksa server…'}</p>
-      {server.isError && <button type="button" className="tautan" disabled={server.isFetching} onClick={() => server.refetch()}>{server.isFetching ? 'Memeriksa…' : 'Coba sambungkan lagi'}</button>}
-      <label htmlFor="nama">Nama</label><input id="nama" name="nama" autoComplete="username" required />
-      {lupa && <>
-        <label htmlFor="kode">Kode pemulihan</label><input id="kode" name="kode" type="password" autoComplete="off" required />
-        <p className="hint">Isi dengan nilai <b>ADMIN_PASSWORD</b> di Vercel → Settings → Environment Variables. User selain Admin bisa juga minta Admin mengganti sandinya.</p>
-      </>}
-      <label htmlFor="password">{lupa ? 'Kata sandi baru' : 'Kata sandi'}</label> <input id="password" name="password" type={lihat ? 'text' : 'password'} autoCapitalize="none" autoComplete={lupa ? 'new-password' : 'current-password'} minLength={lupa ? 8 : undefined} required />
-      <label className="lihat"><input type="checkbox" checked={lihat} onChange={e => setLihat(e.target.checked)} /> Tampilkan sandi</label>
-      {err && <p className="err" role="alert">{err}</p>}
-      <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : lupa ? 'Simpan & masuk' : 'Masuk'}</button>
-      <button type="button" className="tautan" onClick={() => { setLupa(!lupa); setErr(''); }}>{lupa ? 'Kembali ke login' : 'Lupa password?'}</button>
-    </form>
-  );
-}
-
-function GantiSandi({ onDone }: { onDone: () => void }) {
-  const [err, setErr] = useState('');
+  const nama = pin ? 'PIN' : 'Kata sandi';
+  const isian = pin ? { inputMode: 'numeric' as const, pattern: '\\d{6}', maxLength: 6, title: '6 angka' } : {};
   return (
     <form className="card" onSubmit={async e => {
       e.preventDefault();
@@ -193,11 +168,11 @@ function GantiSandi({ onDone }: { onDone: () => void }) {
       try { await api('/password/saya', { method: 'POST', body: JSON.stringify({ lama: f.get('lama'), baru: f.get('baru') }) }); onDone(); }
       catch (x) { setErr((x as Error).message); }
     }}>
-      <div className="ch"><b>Ganti kata sandi</b><small>Minimal 8 karakter. Perangkat lain akan diminta masuk lagi.</small></div>
-      <label>Kata sandi lama<input name="lama" type="password" autoComplete="current-password" required /></label>
-      <label>Kata sandi baru<input name="baru" type="password" autoComplete="new-password" minLength={8} required /></label>
+      <div className="ch"><b>Ganti {pin ? 'PIN' : 'kata sandi'}</b><small>{pin ? '6 angka, jangan yang mudah ditebak.' : 'Minimal 8 karakter.'} Perangkat lain akan diminta masuk lagi.</small></div>
+      <label>{nama} lama<input name="lama" type="password" autoComplete="current-password" required {...isian} /></label>
+      <label>{nama} baru<input name="baru" type="password" autoComplete="new-password" minLength={pin ? 6 : 8} required {...isian} /></label>
       {err && <p className="err" role="alert">{err}</p>}
-      <button className="go">Simpan sandi baru</button>
+      <button className="go">Simpan {pin ? 'PIN' : 'sandi'} baru</button>
     </form>
   );
 }

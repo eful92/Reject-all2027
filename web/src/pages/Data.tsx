@@ -4,7 +4,7 @@ import { useHp } from '../layar';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { unduhExcel } from '../excel';
-import { areaRak, kelola, barisSheet, fmt, produk, SHEET, toCsv, uom, type User } from '../domain';
+import { areaRak, kelola, barisSheet, fmt, produk, SHEET, toCsv, uomRec, type User } from '../domain';
 import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, type Saring } from '../kolom';
 import Tabel, { type Urut } from './Tabel';
 import { api, ONLINE_MODE, importLocal } from '../sync';
@@ -245,8 +245,8 @@ function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onCha
     <dialog className="edit detail" ref={d => { if (d && !d.open) d.showModal(); }} onClose={e => { if (e.target === e.currentTarget) tutup(); }}>
       <div className="hd"><h3>{r.item}</h3><button type="button" onClick={tutup}>Tutup</button></div>
       {r.status === 'Ditolak' && <p className="why">Ditolak sebelumnya{r.alasan ? `: ${r.alasan}` : ''}. Tidak dihitung di dashboard.</p>}
-      {(user.peran === 'SPV' || kelola(user)) && <Aksi r={r} user={user} onChanged={onChanged} />}
-      <div className="ringkas"><div><small>Qty</small><b>{fmt(+r.qty)} {uom(r.jenis)}</b></div><div><small>Tanggal</small><b>{new Date(r.tgl + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b></div><div><small>{areaRak(r.rak) ? 'Area' : 'Asal'}</small><b>{areaRak(r.rak) || r.asal}</b></div></div>
+      {(user.peran === 'SPV' || kelola(user) || (user.peran === 'PIC' && r.oleh === user.nama && Date.now() - r.id < 864e5)) && <Aksi r={r} user={user} onChanged={onChanged} />}
+      <div className="ringkas"><div><small>Qty</small><b>{fmt(+r.qty)} {uomRec(r)}</b></div><div><small>Tanggal</small><b>{new Date(r.tgl + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b></div><div><small>{areaRak(r.rak) ? 'Area' : 'Asal'}</small><b>{areaRak(r.rak) || r.asal}</b></div></div>
       <div ref={ref}>{foto ? <img src={foto} alt="Bukti temuan" /> : <p>{r.hasFoto ? 'Foto belum termuat.' : 'Tidak ada foto.'}</p>}</div>
       <dl>{barisSheet(r).map((v, i) => (v ? <div key={SHEET[i]}><dt>{SHEET[i]}</dt><dd>{v}</dd></div> : null))}</dl>
       {(r.log || []).map((x, i) => <p key={i}>{x}</p>)}

@@ -74,14 +74,23 @@ with sync_playwright() as p:
         if pg.locator('nav').count():
             tab(pg, 'Akun')
             pg.click('button#akun')
-        pg.fill('#nama', nama)
-        pg.fill('#password', sandi or 'sandi-uji-123')
-        pg.click('.login button')
+        if nama in ('Admin', 'Manager', 'Teknisi'):
+            pg.get_by_role('button', name='Masuk sebagai Admin, Manager, atau Teknisi').click()
+            pg.fill('#nama', nama)
+            pg.fill('#password', sandi or 'sandi-uji-123')
+            pg.click('.login .go')
+        else:  # pilih plant (diingat), nama, lalu PIN
+            expect(pg.locator('.masuk h2')).to_be_visible()
+            if pg.locator('.pilihan1').count():
+                pg.locator('.pilihan1 button', has_text='Lemah Abang' if nama.endswith(('LA', 'Lemah Abang')) else 'Cibitung').click()
+            pg.locator('.orang button', has_text=nama).click()
+            for angka in sandi or '480213':
+                pg.locator('.tombolpin').get_by_role('button', name=angka, exact=True).click()
         expect(pg.locator('nav button', has_text='Akun')).to_be_visible()
 
     ctx, pg = buka(seed=[LAMA])
     if ONLINE:
-        expect(pg.locator('.login')).to_contain_text('Server tersambung')
+        expect(pg.locator('.masuk')).to_contain_text('Belum ada PIC atau SPV')
         masuk(pg, 'Admin', 'rahasia-admin')
         pg.get_by_role('button', name='Unggah data lama di HP ini').click()
         expect(pg.locator('#toast')).to_contain_text('1 data lama')
@@ -92,9 +101,18 @@ with sync_playwright() as p:
         expect(pg.locator('#mf')).to_contain_text('belum ada sandi): Nama PIC Cbt')
         for nama in ('Nama PIC Cbt', 'SPV Cibitung'):
             pg.select_option('select[aria-label=User]', nama)
-            pg.fill('input[aria-label="Kata sandi baru"]', 'sandi-uji-123')
-            pg.get_by_role('button', name='Simpan sandi').click()
-            expect(pg.locator('#sm')).to_contain_text('Kata sandi disimpan')
+            pg.fill('input[aria-label="PIN baru"]', '111111')
+            pg.get_by_role('button', name='Simpan PIN').click()
+            expect(pg.locator('#pesansandi')).to_contain_text('terlalu mudah')
+            pg.fill('input[aria-label="PIN baru"]', '480213')
+            pg.get_by_role('button', name='Simpan PIN').click()
+            expect(pg.locator('#pesansandi')).to_contain_text('PIN disimpan untuk ' + nama)
+        # sisanya dibuatkan sekaligus, tampil sekali
+        pg.get_by_role('button', name='Buat PIN untuk 3 orang').click()
+        expect(pg.locator('.pinbaru tbody tr')).to_have_count(3)
+        with pg.expect_download() as d:
+            pg.locator('.pinbaru').get_by_role('button', name='Unduh Excel').click()
+        assert d.value.suggested_filename == 'pin-user.xlsx'
 
     # PIC: data lama ikut pindah, validasi isian, simpan dengan foto
     masuk(pg, 'Nama PIC Cbt')
@@ -261,8 +279,8 @@ with sync_playwright() as p:
     pg.locator('summary', has_text='pulihkan').click()
     with pg.expect_download() as unduhan:
         pg.locator('button', has_text='Unduh cadangan').click()
-    isi = json.loads(pathlib.Path(unduhan.value.path()).read_text())
-    assert isi['rj_master2'] and isi['rj_data'] and not [r for r in isi['rj_data'] if r['uid'].startswith('dummy-')]
+    cad = json.loads(pathlib.Path(unduhan.value.path()).read_text())
+    assert cad["rj_master2"] and cad["rj_data"] and not [r for r in cad["rj_data"] if r["uid"].startswith("dummy-")]
     for harap in ('1 temuan', '0 temuan'):
         pg.set_input_files('input[aria-label="File cadangan"]', str(cadangan))
         expect(pg.get_by_text(harap + ' dipulihkan')).to_be_visible()
@@ -289,12 +307,72 @@ with sync_playwright() as p:
         masuk(p2, 'SPV Cibitung')
         tab(p2, 'Akun')
         p2.click('#sandi')
-        p2.fill('input[name=lama]', 'sandi-uji-123')
-        p2.fill('input[name=baru]', 'sandi-baru-456')
-        p2.get_by_role('button', name='Simpan sandi baru').click()
-        expect(p2.locator('#toast')).to_contain_text('Kata sandi diganti')
+        p2.fill('input[name=lama]', '480213')
+        p2.fill('input[name=baru]', '902417')
+        p2.get_by_role('button', name='Simpan PIN baru').click()
+        expect(p2.locator('#toast')).to_contain_text('PIN diganti')
         c3, p3 = buka()
-        masuk(p3, 'SPV Cibitung', 'sandi-baru-456')
+        p3.locator('.pilihan1 button', has_text='Cibitung').click()
+        p3.locator('.orang button', has_text='SPV Cibitung').click()
+        p3.keyboard.type('480213')  # PIN lama ditolak, isian dikosongkan, papan ketik juga bisa
+        expect(p3.locator('.pin .err')).to_contain_text('PIN salah')
+        expect(p3.locator('.titik .isi')).to_have_count(0)
+        p3.keyboard.type('90')
+        for _ in range(2):
+            p3.keyboard.press('Backspace')
+        p3.keyboard.type('902417')  # ketikan cepat tidak boleh terlewat
+        expect(p3.locator('nav button', has_text='Akun')).to_be_visible()
+
+        # server gangguan (500) lalu normal: tersimpan di HP, terkirim otomatis tanpa ditekan
+        c9, p9 = buka()
+        masuk(p9, 'Nama PIC Cbt')
+        gangguan = lambda rute: rute.fulfill(status=500, json={'error': 'Kesalahan server'})
+        p9.route('**/api/**', gangguan)
+        for _ in range(2):
+            isi(p9)
+            p9.click('.save')
+            expect(p9.locator('#toast')).to_contain_text('tersimpan')
+        expect(p9.locator('.sync')).to_contain_text('2 perubahan tersimpan di HP')
+        p9.reload()  # aplikasi ditutup dan dibuka lagi saat server masih gangguan
+        expect(p9.locator('.sync')).to_contain_text('2 perubahan tersimpan di HP')
+        tab(p9, 'Data')
+        p9.locator('.bentuk button').click()
+        expect(p9.locator('.badge.antre')).to_have_count(2)
+        p9.unroute('**/api/**', gangguan)
+        expect(p9.locator('.sync')).to_have_count(0, timeout=45000)
+        expect(p9.locator('.badge.antre')).to_have_count(0)
+        token = p9.evaluate("new Promise(ok=>{const b=indexedDB.open('reject');b.onsuccess=()=>{const q=b.result.transaction('kv').objectStore('kv').get('session');q.onsuccess=()=>ok(q.result.token)}})")
+        rows = p9.request.get(BASE + 'api/records?since=0', headers={'Authorization': 'Bearer ' + token}).json()['rows']
+        assert len(rows) == len({x['uid'] for x in rows}) and len(rows) >= 4, len(rows)
+
+        # HP dipakai bergantian: foto PIC yang belum terkirim tidak boleh hilang saat orang lain masuk
+        p9.route('**/photo', gangguan)
+        tab(p9, 'Input')
+        isi(p9)
+        p9.set_input_files('#foto', files=[{'name': 'a.png', 'mimeType': 'image/png', 'buffer': PNG}])
+        p9.click('.save')
+        expect(p9.locator('.sync')).to_contain_text('1 perubahan tersimpan di HP')
+        tanya = []
+        p9.on('dialog', lambda d: (tanya.append(d.message), d.accept()))
+        tab(p9, 'Akun')
+        p9.click('button#akun')
+        expect(p9.locator('.sisa')).to_contain_text('Nama PIC Cbt (1)')
+        assert 'belum terkirim' in tanya[0], tanya
+        masuk(p9, 'Admin', 'rahasia-admin')
+        expect(p9.locator('nav')).to_be_visible()
+        expect(p9.locator('.sync')).to_have_count(0)
+        tab(p9, 'Akun')
+        p9.click('button#akun')
+        expect(p9.locator('.masuk h2')).to_be_visible()
+        p9.unroute('**/photo', gangguan)
+        with p9.expect_response(lambda r: r.url.endswith('/photo') and r.request.method == 'PUT', timeout=20000) as kirim:
+            masuk(p9, 'Nama PIC Cbt')
+        assert kirim.value.status == 200, kirim.value.status
+        tab(p9, 'Akun')
+        p9.click('button#akun')
+        expect(p9.locator('.masuk h2')).to_be_visible()
+        expect(p9.locator('.sisa')).to_have_count(0)
+        c9.close()
 
     if not ONLINE:
         # bagian per user: diatur di Setting, form PIC dan data SPV mengikuti
@@ -447,6 +525,69 @@ with sync_playwright() as p:
             ctx6.close()
 
     if not ONLINE:
+        # jenis item: tambah, pakai di form, hapus; semua master lewat satu file Excel
+        import openpyxl
+        ctxj, pj = buka()
+        masuk(pj, 'Admin')
+        tab(pj, 'Setting')
+        kartu = pj.locator('.jenisitem')
+        kartu.get_by_label('Jenis item baru').fill('fitting')
+        expect(kartu.get_by_role('button', name='Sudah ada')).to_be_disabled()
+        kartu.get_by_label('Jenis item baru').fill('Valve Box')
+        kartu.get_by_label('Kelompok di form').select_option('')
+        kartu.get_by_label('Satuan').select_option('BX')
+        kartu.get_by_role('button', name='+ Tambah jenis item').click()
+        expect(kartu.locator('.jn', has_text='Valve Box')).to_contain_text('Berdiri sendiri · Box')
+        kartu.get_by_role('button', name='Hapus Lok', exact=True).click()
+        kartu.get_by_role('button', name='Ya, hapus Lok', exact=True).click()
+        expect(kartu.locator('.jn')).to_have_count(13)
+        pj.locator('.tabs').get_by_role('button', name='Excel & Sheet', exact=True).click()
+        with pj.expect_download() as d:
+            pj.get_by_role('button', name='Unduh template').click()
+        buku = openpyxl.load_workbook(open(d.value.path(), "rb"))
+        assert buku.sheetnames == ['Petunjuk', 'Jenis_item', 'Master', 'Jenis_defect', 'Kategori_defect', 'Rak', 'Coretan'], buku.sheetnames
+        assert ['Valve Box', None, 'BX'] in [[c.value for c in b] for b in buku['Jenis_item'].iter_rows()]
+        buku['Master'].append(['Valve Box', None, 'V-77', 'VALVE UJI', 0.5, 12500, 'Cibitung'])
+        buku['Master'].append(['Tidak Ada', None, None, 'X', None, None, None])
+        for rak in ('A1-B1', 'C2-D1'):
+            buku['Rak'].append(['Plant Cibitung', rak])
+        berkas = str(pathlib.Path(tempfile.mkdtemp()) / 'master.xlsx')
+        buku.save(berkas)
+        pj.set_input_files('input[aria-label="Import semua master"]', berkas)
+        expect(pj.locator('.semuamaster .laporan')).to_contain_text('1 item')
+        expect(pj.locator('.semuamaster .laporan')).to_contain_text('jenis "Tidak Ada" belum ada')
+        pj.click('#save')
+        expect(pj.locator('#sm')).to_contain_text('tersimpan')
+        pj.locator('.tabs').get_by_role('button', name='Rak', exact=True).click()
+        assert [pj.locator('#mf .tr input').nth(i).input_value() for i in range(2)] == ['A1-B1', 'C2-D1']
+        masuk(pj, 'Nama PIC Cbt')
+        jawab(pj, 'asal', 'Warehouse')
+        expect(pj.locator('#v-jenis')).not_to_contain_text('Lok')
+        jawab(pj, 'jenis', 'Valve Box')
+        pj.fill('#scan', 'B1|V-77')  # jenis buatan sendiri dengan satuan box: scan berfungsi
+        pj.press('#scan', 'Enter')
+        expect(pj.locator('#v-item .fld')).to_contain_text('VALVE UJI')
+        jawab(pj, 'defect')
+        jawab(pj, 'kategori')
+        expect(pj.locator('label[for=qty]')).to_contain_text('BX')
+        expect(pj.locator('#v-rak')).to_have_count(0)
+        pj.click('.save')
+        expect(pj.locator('#toast')).to_contain_text('tersimpan')
+        # jenis dihapus: temuan lama tetap tampil dengan satuannya
+        masuk(pj, 'Admin')
+        tab(pj, 'Setting')
+        pj.locator('.tabs').get_by_role('button', name='Jenis item', exact=True).click()
+        kartu.get_by_role('button', name='Hapus Valve Box', exact=True).click()
+        expect(kartu.get_by_role('button', name='Ya, hapus Valve Box')).to_contain_text('1 item')
+        kartu.get_by_role('button', name='Ya, hapus Valve Box').click()
+        pj.click('#save')
+        tab(pj, 'Data')
+        expect(pj.locator('tr[data-s]').first).to_contain_text('BX')
+        tab(pj, 'Dashboard')
+        expect(pj.frame_locator('#dash').locator('#tigaQty')).to_have_text('1')
+        ctxj.close()
+
+    if not ONLINE:
         # daftar kesiapan: hapus data contoh dan salin item ke semua plant
         ctx7, p7 = buka()
         masuk(p7, 'Admin')
@@ -516,10 +657,16 @@ with sync_playwright() as p:
             assert d8.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar'
             d8.get_by_role('button', name='Lihat tabel rinci').click()
             expect(d8.locator('#content')).to_contain_text('Detail Data')
+            expect(d8.locator('#content')).to_contain_text('Tren per Area')
+            kpi = d8.locator('.kpis').inner_text()
+            assert 'Pipa (BTG)' in kpi and 'Fitting (BX)' in kpi and 'Tonase' in kpi and 'Total Qty' in kpi, kpi
             for peran in ('Manager', 'SPV QA', 'SPV Cibitung'):
                 masuk(p8, peran)
                 tab(p8, 'Dashboard')
                 expect(p8.frame_locator('#dash').locator('#content')).to_contain_text('Reject per Lokasi')
+                if peran == 'SPV QA':
+                    for judul in ('Tren Kerusakan per Defect', 'Pareto Defect Produksi', 'Perlu perhatian', 'Tren per Plant', 'Tren per Area'):
+                        expect(p8.frame_locator('#dash').locator('#content')).to_contain_text(judul)
                 if peran == 'Manager':
                     expect(p8.frame_locator('#dash').locator('.antar')).to_contain_text('Pareto Plant Pengirim')
             masuk(p8, 'Admin')

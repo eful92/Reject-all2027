@@ -14,7 +14,7 @@ Master berupa teks: satu baris per entri, kolom dipisah `|`.
 
 ## Status temuan
 
-Temuan langsung sah (`Tervalidasi`) begitu disimpan. SPV dan Admin dapat mengedit atau menghapus; hapus hanya menandai (`Dihapus`). Status `Ditolak` hanya ada pada data lama dan tidak dihitung di dashboard.
+Temuan langsung sah (`Tervalidasi`) begitu disimpan. SPV dan Admin dapat mengedit atau menghapus; PIC hanya temuannya sendiri dalam 24 jam; hapus hanya menandai (`Dihapus`). Status `Ditolak` hanya ada pada data lama dan tidak dihitung di dashboard.
 
 Area = huruf depan kode rak (`areaRak` di `web/src/domain.ts` dan dashboard): `A1-B1` → A.
 
@@ -34,14 +34,16 @@ File statis; bisa ditaruh di hosting statis apa pun.
 - Foto maks. 640 px, WebP (JPEG bila browser tidak bisa membuat WebP). Server juga menerima AVIF, tetapi aplikasi tidak membuatnya.
 - Mode online: perubahan masuk antrian (`outbox`), dikirim saat ada sinyal; yang diambil hanya perubahan sejak `rev` terakhir, tiap 30 detik.
 - Server: Node, PostgreSQL, Redis (sesi, batas percobaan sandi, cache). Peran dan plant diperiksa di server.
+- Antrian disimpan per nama. Di HP yang dipakai bergantian, data yang belum terkirim tetap ada dan terkirim saat nama itu masuk lagi; layar login dan tombol Keluar memberi tahu.
+- Antrian dikirim selama aplikasi terbuka (saat tersambung lagi, saat dibuka, dan tiap 30 detik), tidak saat aplikasi tertutup.
 - Bentrok (status sudah diubah orang lain, master diubah perangkat lain): server menang, pengguna diberi tahu.
 
 ## Sambungan Google Sheet
 
 | Data | Tempat utama | Keterangan |
 |---|---|---|
-| Login, sandi, sesi, user, plant, PIC, rak, coretan | Supabase | diatur di Setting |
-| Master item dan jenis defect | Google Sheet (`Master`, `Jenis_defect`) | diambil otomatis tiap 5 menit saat aplikasi dipakai; Supabase menyimpan salinannya |
+| Login, sandi, PIN, sesi, user, plant, PIC | Supabase | diatur di Setting |
+| Jenis item, master item, defect, kategori, rak, coretan | Google Sheet (tab di `TAB`, `server/src/master.js`) | diambil otomatis tiap 5 menit saat aplikasi dipakai; Supabase menyimpan salinannya |
 | Inputan temuan | Google Sheet (`Data`) | ditulis otomatis; Supabase menyimpan salinan kerja untuk offline, edit, dan hak akses |
 
 Perubahan baris di sheet `Data` tidak kembali ke aplikasi: edit dan hapus dilakukan di aplikasi.

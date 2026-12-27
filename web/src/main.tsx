@@ -10,6 +10,8 @@ import './motion.css';
 // Data dibaca dari IndexedDB, jadi query harus jalan juga saat offline
 const client = new QueryClient({ defaultOptions: { queries: { networkMode: 'always', staleTime: Infinity, retry: false }, mutations: { networkMode: 'always' } } });
 const root = createRoot(document.getElementById('root')!);
+// minta browser tidak menghapus data yang belum terkirim saat penyimpanan HP penuh
+navigator.storage?.persist?.().catch(() => {});
 migrate().then(
   () => root.render(<StrictMode><QueryClientProvider client={client}><App /></QueryClientProvider></StrictMode>),
   e => root.render(<p className="login">Penyimpanan browser tidak bisa dibuka ({String(e)}). Data lama tidak diubah. Gunakan form versi HTML.</p>),

@@ -2,8 +2,9 @@
 import { ITEM_BAWAAN, KELOMPOK, kelompokDari } from './domain';
 
 export const KOLOM_ITEM = ['Jenis item', 'Sub kategori', 'Nama item', 'Article number', 'Harga (Rp)', 'Berat (kg)'];
-export const KELOMPOK_ITEM = Object.keys(KELOMPOK);
-export const SUB_ITEM = [...new Set(Object.values(KELOMPOK).flat().map(s => s.label))];
+// dibaca saat dipakai: daftar jenis bisa berubah
+export const kelompokItem = () => Object.keys(KELOMPOK).filter(k => KELOMPOK[k].length);
+export const subItem = () => [...new Set(Object.values(KELOMPOK).flat().map(s => s.label))];
 export const subDari = (kelompok: string) => (KELOMPOK[kelompok] || []).map(s => s.label);
 /** Fitting Lokal/Import tidak terbaca dari nama jenis, jadi category sheet ikut disimpan. */
 const CATEGORY: Record<string, string> = { 'Fitting Lokal': 'Fittng Lokal', 'Fitting Import': 'Fitting Import' };
@@ -33,10 +34,10 @@ export function lengkapiItem(isi: string[], lama?: string[]): string[] | string 
     [k, sub] = lama;
   }
   // "Jenis item" boleh diisi nilai sheet (HDPE, Fitting PPR, ...)
-  if (k && !KELOMPOK_ITEM.some(g => sama(g, k))) { sub ||= k; k = ''; }
-  k = KELOMPOK_ITEM.find(g => sama(g, k)) || '';
+  if (k && !kelompokItem().some(g => sama(g, k))) { sub ||= k; k = ''; }
+  k = kelompokItem().find(g => sama(g, k)) || '';
   if (!k) {
-    const calon = KELOMPOK_ITEM.filter(g => subDari(g).some(s => sama(s, sub)));
+    const calon = kelompokItem().filter(g => subDari(g).some(s => sama(s, sub)));
     if (!calon.length) return sama(sub, 'Fitting') ? lengkapiItem(['Fitting', 'Fitting lain', ...isi.slice(2)], lama) : `Sub kategori "${sub}" tidak dikenal`;
     k = calon.length > 1 ? (calon.includes(kelompokDari(sub, nama)) ? kelompokDari(sub, nama) : calon[0]) : calon[0];
   }

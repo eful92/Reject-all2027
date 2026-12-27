@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, randomInt, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -7,7 +7,7 @@ import pg from 'pg';
 import { createClient } from 'redis';
 import { pgStore } from './store.js';
 import { kirimSheet } from './sheet.js';
-import { gabungMaster } from './master.js';
+import { daftarJenis, gabungMaster, keTab } from './master.js';
 
 const scrypt = promisify(scryptCb);
 const PAGE = 500;
@@ -17,8 +17,11 @@ const kelola = u => u.peran === 'Admin' || u.peran === TEKNISI;
 const SCRIPT_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/;
 /** Jeda pengambilan master dari Sheet. */
 const JEDA_MASTER = 5 * 60_000;
-const TTL = 60 * 60 * 24 * 7;
-const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'];
+const TTL = 60 * 60 * 24 * 30;
+/** Peran yang masuk dengan memilih nama lalu PIN. Peran dengan akses lebih luas memakai kata sandi. */
+const PERAN_PIN = ['PIC', 'SPV', 'SPV QA'];
+const PIN_LEMAH = /^(\d)\1{5}$|^(012345|123456|234567|345678|456789|567890|654321|543210|987654|876543|765432|121212|112233|123123)$/;
+const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai', 'uom'];
 const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'];
 
 class Fail extends Error { constructor(status, msg) { super(msg); this.status = status; } }
@@ -58,12 +61,16 @@ export function pgConfig(databaseUrl, ca = process.env.DATABASE_CA) {
 
 /* Kelompok temuan untuk membatasi SPV (sama dengan kelompokDari di web/src/domain.ts). */
 const PROJECT = ['Pipa Project', 'HDPE', 'Pipa PPR', 'SAFE', 'JACKING', 'Kelox'];
-export function kelompok(jenis, item) {
+export function kelompok(jenis, item, sendiri = {}) {
+  if (Object.hasOwn(sendiri, jenis)) return sendiri[jenis];
   if (jenis === 'Pipa Standart' || jenis === 'Pipa Retail') return 'Pipa Standart';
   if (jenis === 'Fitting' || jenis === 'Fitting PPR' || jenis === 'PPSU' || (jenis === 'Kelox' && !/PIP[AE]/i.test(item))) return 'Fitting';
   return PROJECT.includes(jenis) ? 'Pipa Project' : jenis;
 }
-export const kelompokSql = (j, i) => `CASE WHEN ${j} IN ('Pipa Standart','Pipa Retail') THEN 'Pipa Standart'
+/** Jenis buatan Admin yang dimasukkan ke salah satu kelompok utama: { nama: kelompok }. */
+export const jenisSendiri = master => Object.fromEntries(daftarJenis(master).filter(([n, k]) => k && kelompok(n, '') === n && n !== k).map(([n, k]) => [n, k]));
+const teksSql = v => `'${v.replace(/'/g, "''")}'`;
+export const kelompokSql = (j, i, sendiri = {}) => `CASE ${Object.entries(sendiri).map(([n, k]) => `WHEN ${j} = ${teksSql(n)} THEN ${teksSql(k)} `).join('')}WHEN ${j} IN ('Pipa Standart','Pipa Retail') THEN 'Pipa Standart'
   WHEN ${j} IN ('Fitting','Fitting PPR','PPSU') OR (${j} = 'Kelox' AND ${i} !~* 'PIP[AE]') THEN 'Fitting'
   WHEN ${j} IN (${PROJECT.map(x => `'${x}'`).join(',')}) THEN 'Pipa Project' ELSE ${j} END`;
 
@@ -133,19 +140,23 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   }
   /** Item dan jenis defect dari Sheet masuk ke master. Versi hanya naik bila isinya berubah. */
   async function ambilMaster(s, ms) {
-    const { master: item, defect } = await s({ aksi: 'master' }, ms);
+    const { tab } = await s({ aksi: 'master' }, ms);
+    need(tab, 424, 'Script di Google Sheet versi lama. Salin script terbaru, tempel, lalu Deploy → Manage deployments → Edit → New version.');
     const c = await pool.connect();
     try {
       await c.query('BEGIN');
       const row = (await c.query('SELECT data FROM master WHERE id=1 FOR UPDATE')).rows[0];
       need(row, 400, 'Setting belum pernah disimpan. Admin perlu menekan Simpan perubahan di Setting dulu.');
       const lama = (await c.query("SELECT v FROM config WHERE k='itemSheet'")).rows[0]?.v;
-      const h = gabungMaster(row.data, item, defect, lama);
-      if (h.berubah) await c.query('UPDATE master SET version=version+1, data=$1 WHERE id=1', [h.master]);
+      const h = gabungMaster(row.data, tab, lama || []);
+      const sheet = h.dipakai; // aplikasi menandai tab yang diatur di Sheet
+      const berubah = h.berubah || JSON.stringify(row.data.sheet) !== JSON.stringify(sheet);
+      if (berubah) await c.query('UPDATE master SET version=version+1, data=$1 WHERE id=1', [{ ...h.master, sheet }]);
       await c.query("INSERT INTO config VALUES ('itemSheet',$1) ON CONFLICT (k) DO UPDATE SET v=$1", [JSON.stringify(h.nama)]);
       await c.query('COMMIT');
-      if (h.berubah) await redis.del('master');
-      return { item: h.item, defect: h.defect, dilewati: h.dilewati, berubah: h.berubah };
+      if (berubah) await redis.del('master');
+      await simpanConfig('masterInfo', { waktu: Date.now(), jumlah: h.jumlah, salah: h.salah.slice(0, 20), lebih: Math.max(0, h.salah.length - 20) });
+      return { jumlah: h.jumlah, dipakai: h.dipakai, salah: h.salah.slice(0, 20), berubah: h.berubah };
     } catch (e) { await c.query('ROLLBACK'); throw e; }
     finally { c.release(); }
   }
@@ -174,23 +185,36 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     const nama = token && (await redis.get('session:' + token));
     const user = nama && (await findUser(nama));
     need(user, 401, 'Silakan masuk lagi');
-    return { ...user, token };
+    return { ...user, token, sendiri: user.bagian?.length ? jenisSendiri((await master()).data) : {} };
+  }
+  /** Hitung percobaan sebelum sandi diperiksa, jadi kiriman serentak pun tidak bisa melewati batas. */
+  async function batasi(k) {
+    const n = +(await redis.incr(k));
+    if (n <= 10) await redis.expire(k, 900);
+    need(n <= 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
   }
   /** Cabut semua sesi satu user, kecuali sesi yang sedang dipakai. */
   async function cabut(nama, kecuali) {
     const lama = (await redis.sMembers('sessions:' + nama)).filter(t => t !== kecuali);
     if (lama.length) await redis.multi().del(lama.map(t => 'session:' + t)).sRem('sessions:' + nama, lama).exec();
   }
-  async function simpanSandi(nama, password) {
-    need(String(password || '').length >= 8, 400, 'Kata sandi minimal 8 karakter');
-    await pool.query('INSERT INTO passwords VALUES ($1,$2) ON CONFLICT (nama) DO UPDATE SET hash=$2', [nama, await hash(String(password))]);
+  async function simpanSandi(u, password) {
+    const isi = String(password || '');
+    const pin = PERAN_PIN.includes(u.peran) && /^\d{6}$/.test(isi);
+    need(pin || isi.length >= 8, 400, PERAN_PIN.includes(u.peran) ? 'PIN harus 6 angka' : 'Kata sandi minimal 8 karakter');
+    need(!pin || !PIN_LEMAH.test(isi), 400, 'PIN terlalu mudah ditebak. Pakai angka lain.');
+    await pool.query('INSERT INTO passwords (nama, hash, pin) VALUES ($1,$2,$3) ON CONFLICT (nama) DO UPDATE SET hash=$2, pin=$3', [u.nama, await hash(isi), pin]);
   }
+  /** Semua user di master, terurai. */
+  const daftarUser = async () => String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant]) => ({ nama, peran, plant }));
   const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
   // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
   const bagianSpv = u => (u.peran === 'SPV' && u.bagian?.length ? u.bagian : null);
   const visible = (u, r) => (!scope(u) || (scope(u)[0] === 'asal' ? r.data.asal : r[scope(u)[0]]) === scope(u)[1])
-    && (!bagianSpv(u) || bagianSpv(u).includes(kelompok(r.data.jenis, r.data.item)));
+    && (!bagianSpv(u) || bagianSpv(u).includes(kelompok(r.data.jenis, r.data.item, u.sendiri)));
 
+  /** PIC boleh memperbaiki temuannya sendiri selama 24 jam sejak diterima server. */
+  const milikBaru = (u, r) => u.peran === 'PIC' && r.oleh === u.nama && Date.now() - new Date(r.created_at) < 864e5;
   /** Semua penulisan lewat sini: baris counter terkunci sampai commit, jadi urutan rev tidak bisa terlewat. */
   async function write(fn) {
     const c = await pool.connect();
@@ -224,29 +248,35 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['POST', /^\/login$/, async req => {
       const { nama, password } = await json(req, 2000);
       const key = `fail:${text(nama, 100)}`;
-      need(+(await redis.get(key)) < 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
-      const row = (await pool.query('SELECT hash FROM passwords WHERE nama=$1', [text(nama, 100)])).rows[0];
+      await batasi(key);
+      const row = (await pool.query('SELECT hash, pin FROM passwords WHERE nama=$1', [text(nama, 100)])).rows[0];
       const user = row && (await verify(String(password), row.hash)) && (await findUser(nama));
-      if (!user) { await redis.multi().incr(key).expire(key, 900).exec(); throw new Fail(401, 'Nama atau kata sandi salah'); }
+      need(user, 401, 'Nama atau kata sandi salah');
       await redis.del(key);
       const token = randomBytes(32).toString('hex');
       await redis.multi().set('session:' + token, user.nama, { EX: TTL }).sAdd('sessions:' + user.nama, token).expire('sessions:' + user.nama, TTL).exec();
-      return { ...user, token };
+      return { ...user, token, pin: row.pin };
+    }],
+    // layar masuk: plant dan nama saja, hanya peran yang memakai PIN
+    ['GET', /^\/pengguna$/, async () => {
+      const ada = new Map((await pool.query('SELECT nama, pin FROM passwords')).rows.map(r => [r.nama, r.pin]));
+      return {
+        plant: Object.keys((await master()).data?.plant || {}).sort((a, b) => a.localeCompare(b, 'id')), // jsonb tidak menyimpan urutan
+        user: (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && u.nama !== adminUser && u.nama !== TEKNISI).map(u => ({ ...u, siap: ada.has(u.nama), pin: !!ada.get(u.nama) })),
+      };
     }],
     // Lupa password: kodenya ADMIN_PASSWORD di server, jadi hanya pemilik deployment yang bisa memakainya
     ['POST', /^\/lupa$/, async req => {
       const { nama, kode, baru } = await json(req, 2000);
       need(adminPassword, 400, 'Lupa password belum aktif. Isi ADMIN_PASSWORD di server.');
       // satu penghitung untuk semua nama: kode yang sama tidak bisa ditebak lewat banyak nama
-      need(+(await redis.get('lupa')) < 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
+      await batasi('lupa');
       const sidik = v => createHash('sha256').update(String(v ?? '').trim()).digest();
-      if (!timingSafeEqual(sidik(kode), sidik(adminPassword))) {
-        await redis.multi().incr('lupa').expire('lupa', 900).exec();
-        throw new Fail(400, 'Kode pemulihan salah');
-      }
+      need(timingSafeEqual(sidik(kode), sidik(adminPassword)), 400, 'Kode pemulihan salah');
+      await redis.del('lupa');
       const user = await findUser(text(nama, 100));
       need(user, 400, 'Nama user tidak ditemukan');
-      await simpanSandi(user.nama, baru);
+      await simpanSandi(user, baru);
       await cabut(user.nama);
       await redis.del('fail:' + user.nama);
       return {};
@@ -256,23 +286,36 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const admin = await auth(req);
       need(kelola(admin), 403, 'Khusus Admin');
       const { nama, password } = await json(req, 2000);
-      need(await findUser(nama), 400, 'User belum ada di server. Simpan daftar user dulu.');
-      await simpanSandi(nama, password);
+      const u = await findUser(nama);
+      need(u, 400, 'User belum ada di server. Simpan daftar user dulu.');
+      await simpanSandi(u, password);
       // sandi diganti: semua sesi lama user itu dicabut
       await cabut(nama, admin.token);
       return {};
+    }],
+    // PIN acak untuk semua yang belum punya. Hanya tampil sekali: yang tersimpan hash-nya.
+    ['POST', /^\/pin\/massal$/, async req => {
+      need(kelola(await auth(req)), 403, 'Khusus Admin');
+      const ada = new Set((await pool.query('SELECT nama FROM passwords')).rows.map(r => r.nama));
+      const baru = (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && !ada.has(u.nama)).slice(0, 100);
+      const user = [];
+      for (const u of baru) {
+        let pin;
+        do pin = String(randomInt(0, 1e6)).padStart(6, '0'); while (PIN_LEMAH.test(pin));
+        await simpanSandi(u, pin);
+        user.push({ ...u, pin });
+      }
+      return { user };
     }],
     ['POST', /^\/password\/saya$/, async req => {
       const u = await auth(req);
       const { lama, baru } = await json(req, 2000);
       const key = `fail:${u.nama}`;
-      need(+(await redis.get(key)) < 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
+      await batasi(key);
       const row = (await pool.query('SELECT hash FROM passwords WHERE nama=$1', [u.nama])).rows[0];
-      if (!row || !(await verify(String(lama), row.hash))) {
-        await redis.multi().incr(key).expire(key, 900).exec();
-        throw new Fail(400, 'Kata sandi lama salah'); // bukan 401: sesi tidak ikut diputus
-      }
-      await simpanSandi(u.nama, baru);
+      need(row && (await verify(String(lama), row.hash)), 400, 'PIN atau kata sandi lama salah'); // bukan 401: sesi tidak ikut diputus
+      await redis.del(key);
+      await simpanSandi(u, baru);
       await cabut(u.nama, u.token);
       return {};
     }],
@@ -310,12 +353,12 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       if (since >= rev) return { rows: [], rev, more: false };
       const s = scope(u);
       const b = bagianSpv(u);
-      const key = `records:${s ? s.join('=') : 'all'}:${b ? b.join(',') : ''}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
+      const key = `records:${s ? s.join('=') : 'all'}:${b ? b.join(',') + JSON.stringify(u.sendiri) : ''}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
       const cached = await redis.get(key);
       if (cached) return JSON.parse(cached);
       const q = await pool.query(
         `SELECT r.uid, r.oleh, r.status, r.rev, r.data, (p.uid IS NOT NULL) AS foto FROM records r LEFT JOIN photos p USING (uid)
-         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND ${s[0] === 'asal' ? "r.data->>'asal'" : 'r.' + s[0]} = $3` : ''} ${b ? `AND (${kelompokSql("r.data->>'jenis'", "r.data->>'item'")}) = ANY($4)` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
+         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND ${s[0] === 'asal' ? "r.data->>'asal'" : 'r.' + s[0]} = $3` : ''} ${b ? `AND (${kelompokSql("r.data->>'jenis'", "r.data->>'item'", u.sendiri)}) = ANY($4)` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
         [since, rev, ...(s ? [s[1]] : []), ...(b ? [b] : [])]);
       const more = q.rows.length === PAGE;
       const out = { rows: q.rows.map(r => ({ ...r.data, uid: r.uid, oleh: r.oleh, status: r.status, hasFoto: r.foto })), rev: more ? +q.rows.at(-1).rev : rev, more };
@@ -341,12 +384,13 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['POST', /^\/records\/([^/]+)\/status$/, async (req, [, uid]) => {
       const u = await auth(req);
       const { status } = await json(req, 2000);
-      need(kelola(u) || u.peran === 'SPV', 403, 'Peran ini tidak bisa menghapus');
+      need(kelola(u) || ['SPV', 'PIC'].includes(u.peran), 403, 'Peran ini tidak bisa menghapus');
       // 409: aplikasi versi lama membuang antrean validasinya, bukan mencoba terus
       need(status === 'Dihapus', 409, 'Validasi sudah tidak dipakai. Perbarui aplikasi.');
       await write(async (c, rev) => {
-        const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
+        const r = (await c.query('SELECT plant, oleh, status, data, created_at FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
         need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
+        need(u.peran !== 'PIC' || milikBaru(u, r), 403, 'Temuan hanya bisa diubah PIC dalam 24 jam. Hubungi SPV.');
         if (r.status === status) return; // kiriman ulang setelah koneksi putus
         const log = [...(r.data.log || []), `${u.nama}: ${status} (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
         await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, { ...r.data, log }]);
@@ -356,11 +400,12 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
     ['PUT', /^\/records\/([^/]+)$/, async (req, [, uid]) => {
       const u = await auth(req);
-      need(u.peran === 'SPV' || kelola(u), 403, 'Peran ini tidak bisa mengedit');
+      need(kelola(u) || ['SPV', 'PIC'].includes(u.peran), 403, 'Peran ini tidak bisa mengedit');
       const rec = await json(req);
       await write(async (c, rev) => {
-        const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
+        const r = (await c.query('SELECT plant, oleh, status, data, created_at FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
         need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
+        need(u.peran !== 'PIC' || milikBaru(u, r), 403, 'Temuan hanya bisa diubah PIC dalam 24 jam. Hubungi SPV.');
         need(r.status !== 'Dihapus', 409, 'Temuan sudah dihapus');
         need(!('qty' in rec) || (Number.isInteger(+rec.qty) && +rec.qty > 0), 400, 'Qty harus bilangan bulat');
         const data = { ...r.data };
@@ -411,7 +456,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
       const url = await config('url');
       return {
-        url: url || '', kunci: await kunciScript(), sumber: url ? 'aplikasi' : driveEnv ? 'env' : '',
+        url: url || '', sheet: (await config('sheetInfo')) || null, master: (await config('masterInfo')) || null, kunci: await kunciScript(), sumber: url ? 'aplikasi' : driveEnv ? 'env' : '',
         menunggu: +(await pool.query('SELECT count(*) FROM records WHERE rev > sheet_rev')).rows[0].count,
       };
     }],
@@ -424,9 +469,22 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need(cek.sheet, 400, 'Script tidak tersambung ke Google Sheet. Buka lewat Sheet: Ekstensi → Apps Script, tempel script terbaru, lalu Deploy.');
       const lama = await config('url');
       await simpanConfig('url', url);
+      await simpanConfig('sheetInfo', { nama: cek.sheet, url: /^https:\/\/docs\.google\.com\//.test(cek.url || '') ? cek.url : '', versi: +cek.versi || 1 });
       if (lama !== url) await pool.query('UPDATE records SET sheet_rev=0'); // sheet baru diisi dari awal
       await pool.query("DELETE FROM config WHERE k='masterCek'"); // master diambil pada sinkron berikutnya
       return { sheet: cek.sheet };
+    }],
+    // buat tab yang belum ada di Sheet, terisi master aplikasi; tab yang sudah ada isinya tidak disentuh
+    ['POST', /^\/teknis\/siapkan$/, async req => {
+      need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
+      const s = await script();
+      need(s, 400, 'Link Apps Script belum disimpan');
+      const m = (await master()).data;
+      need(m, 400, 'Setting belum pernah disimpan. Admin perlu menekan Simpan perubahan di Setting dulu.');
+      const { dibuat, ada } = await s({ aksi: 'siapkan', tab: keTab(m) }, 25000);
+      need(dibuat, 424, 'Script di Google Sheet versi lama. Salin script terbaru, tempel, lalu Deploy → Manage deployments → Edit → New version.');
+      await pool.query("DELETE FROM config WHERE k='masterCek'");
+      return { dibuat, ada };
     }],
     ['POST', /^\/teknis\/kirim$/, async req => {
       need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');

@@ -1,14 +1,46 @@
 /**
- * Penghubung aplikasi Temuan Reject dengan Google Sheet dan Google Drive Anda.
- * Pasang dari Google Sheet: Ekstensi → Apps Script, tempel seluruh file ini,
- * lalu Deploy → New deployment → Web app (Execute as: Me, Who has access: Anyone).
- * Link /exec ditempel di aplikasi: masuk sebagai Teknisi → Setting.
+ * PENGHUBUNG APLIKASI TEMUAN REJECT dengan Google Sheet dan Google Drive.
+ *
+ * Cara pasang (sekali saja):
+ *  1. Google Sheet → Ekstensi → Apps Script → hapus isi lama → tempel seluruh file ini → Save.
+ *  2. Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone. → Deploy → izinkan.
+ *  3. Salin link /exec → tempel di aplikasi: masuk sebagai Teknisi → Setting → Excel & Sheet.
+ *  Tab master (Jenis_item, Master, Jenis_defect, Kategori_defect, Rak, Coretan) dibuat otomatis dari aplikasi.
+ *
+ * Memperbarui script: tempel yang baru, lalu Deploy → Manage deployments → Edit → New version.
+ * (Jangan New deployment: link-nya akan berubah.)
+ *
+ * Yang boleh diubah hanya bagian KONFIGURASI.
  */
+// ===== KONFIGURASI =====
 const KUNCI = 'GANTI-DENGAN-KUNCI-ACAK';
 const FOLDER = 'Foto Reject';
 const SHEET_DATA = 'Data';
-const SHEET_MASTER = 'Master';
-const SHEET_DEFECT = 'Jenis_defect';
+// kiri: nama baku (jangan diubah). kanan: nama tab di Sheet Anda.
+const TAB_MASTER = {
+  Jenis_item: 'Jenis_item',
+  Master: 'Master',
+  Jenis_defect: 'Jenis_defect',
+  Kategori_defect: 'Kategori_defect',
+  Rak: 'Rak',
+  Coretan: 'Coretan'
+};
+// ===== AKHIR KONFIGURASI =====
+const VERSI = 2;
+
+/** Menu di Google Sheet: Temuan Reject → Cek konfigurasi. */
+function onOpen() {
+  SpreadsheetApp.getUi().createMenu('Temuan Reject').addItem('Cek konfigurasi', 'cekKonfigurasi').addToUi();
+}
+function cekKonfigurasi() {
+  const pesan = [KUNCI.length < 16 || KUNCI.indexOf('GANTI') === 0 ? '✗ KUNCI belum terisi. Pakai tombol Salin script di aplikasi.' : '✓ KUNCI terisi'];
+  Object.keys(TAB_MASTER).forEach(function (k) {
+    const n = baca(TAB_MASTER[k]).length - 1;
+    pesan.push((n > 0 ? '✓ ' : '– ') + TAB_MASTER[k] + ': ' + (n > 0 ? n + ' baris' : 'belum ada isi'));
+  });
+  pesan.push('– ' + SHEET_DATA + ': ' + Math.max(0, baca(SHEET_DATA).length - 1) + ' temuan');
+  SpreadsheetApp.getUi().alert('Temuan Reject', pesan.join('\n'), SpreadsheetApp.getUi().ButtonSet.OK);
+}
 
 /** Jalankan sekali dari editor (tombol Run) untuk memberi izin. */
 function siapkan() {
@@ -24,12 +56,17 @@ function doPost(e) {
     if (b.kunci !== KUNCI) return balas({ error: 'Kunci salah' });
     if (b.aksi === 'cek') {
       const s = SpreadsheetApp.getActiveSpreadsheet();
-      return balas({ ok: true, folder: folder().getName(), sheet: s ? s.getName() : '' });
+      return balas({ ok: true, folder: folder().getName(), sheet: s ? s.getName() : '', url: s ? s.getUrl() : '', versi: VERSI });
     }
     if (b.aksi === 'simpan') return balas({ id: simpan(b.nama, b.mime, b.isi) });
     if (b.aksi === 'ambil') return balas(ambil(b.id));
     if (b.aksi === 'tulis') return balas(tulis(b.kepala, b.baris, b.hapus));
-    if (b.aksi === 'master') return balas({ master: baca(SHEET_MASTER), defect: baca(SHEET_DEFECT) });
+    if (b.aksi === 'master') {
+      const tab = {};
+      Object.keys(TAB_MASTER).forEach(function (k) { tab[k] = baca(TAB_MASTER[k]); });
+      return balas({ tab: tab });
+    }
+    if (b.aksi === 'siapkan') return balas(siapkanTab(b.tab));
     return balas({ error: 'Aksi tidak dikenal' });
   } catch (x) {
     return balas({ error: String(x && x.message || x) });
@@ -50,6 +87,37 @@ function buku() {
 function baca(nama) {
   const s = buku().getSheetByName(nama);
   return s && s.getLastRow() ? s.getDataRange().getValues() : [];
+}
+
+/** Buat tab yang belum ada atau masih kosong. Tab yang sudah berisi tidak disentuh. */
+function siapkanTab(tab) {
+  const kunci = LockService.getScriptLock();
+  kunci.waitLock(10000);
+  try {
+    const dibuat = [], ada = [];
+    Object.keys(TAB_MASTER).forEach(function (k) {
+      if (!tab[k]) return;
+      const s = buku().getSheetByName(TAB_MASTER[k]) || buku().insertSheet(TAB_MASTER[k]);
+      if (s.getLastRow()) { ada.push(TAB_MASTER[k]); return; }
+      const isi = tab[k].map(function (r) { return r.map(sel); });
+      s.getRange(1, 1, isi.length, isi[0].length).setValues(isi);
+      s.getRange(1, 1, 1, isi[0].length).setFontWeight('bold').setBackground('#213a37').setFontColor('#ffffff');
+      s.setFrozenRows(1);
+      dibuat.push(TAB_MASTER[k]);
+    });
+    pilihan('Master', 1, 'Jenis_item', 1);
+    return { dibuat: dibuat, ada: ada };
+  } finally {
+    kunci.releaseLock();
+  }
+}
+
+/** Dropdown: kolom di tab "ke" mengambil pilihan dari kolom di tab "dari". Isian lain tetap boleh. */
+function pilihan(ke, kolomKe, dari, kolomDari) {
+  const a = buku().getSheetByName(TAB_MASTER[ke]), b = buku().getSheetByName(TAB_MASTER[dari]);
+  if (!a || !b) return;
+  const aturan = SpreadsheetApp.newDataValidation().requireValueInRange(b.getRange(2, kolomDari, 500, 1), true).setAllowInvalid(true).build();
+  a.getRange(2, kolomKe, Math.max(1, a.getMaxRows() - 1), 1).setDataValidation(aturan);
 }
 
 /** Teks dari HP tidak boleh menjadi rumus, dan nomor panjang tetap tersimpan sebagai teks. */

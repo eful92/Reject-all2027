@@ -1,6 +1,6 @@
 # Pindah ke Vercel + Supabase
 
-**Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Salin script → tempel link). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
+**Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Excel & Sheet). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
 
 **Cara termudah:** buka [halaman Siapkan migrasi](https://eful92.github.io/Reject-all2027/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.
 
@@ -53,7 +53,7 @@ Tanpa dua variabel `DRIVE_…`, foto disimpan di database Supabase.
 3. **Deploy**.
 4. Cek `https://<nama-project>.vercel.app/api/health` — harus tampil `{"ok":true,"foto":"google-drive"}`. Uji sambungan Drive: tambahkan `?cek=drive` di akhir alamat itu.
 
-Tanpa `DATABASE_URL`, build menghasilkan mode lokal (seperti github.io). Setelah menambah atau mengubah variabel, lakukan **Redeploy**.
+Di Vercel aplikasi selalu berjalan online. Bila variabel belum lengkap, layar login menyebutkan mana yang kurang. Setelah menambah atau mengubah variabel, lakukan **Redeploy**.
 
 Opsional: `ADMIN_USER` (bawaan `Admin`), `DATABASE_CA` (isi sertifikat CA dari Supabase → Database Settings → SSL, agar sertifikat server diperiksa), `REDIS_URL`.
 
@@ -63,14 +63,16 @@ Buka alamat Vercel di HP yang datanya paling lengkap, masuk sebagai `Admin`.
 
 Cara lain untuk `DATABASE_URL`: pasang integrasi Supabase di Vercel; variabel `POSTGRES_URL` yang dibuatnya juga dibaca.
 
-Layar Masuk menampilkan **Server tersambung** bila Vercel dan Supabase sudah terhubung.
+Tekan **Masuk sebagai Admin, Manager, atau Teknisi**. Bila Vercel dan Supabase belum terhubung, layar login menampilkan penyebabnya.
 
 Lupa password: di layar login tekan **Lupa password?**, isi nama, **kode pemulihan** (nilai `ADMIN_PASSWORD` di Vercel → Settings → Environment Variables), dan sandi baru.
 
 ## 4. Pindahkan data
 
 1. **Data** → **Cadangkan dan pulihkan data** → pilih semua file `cadangan-reject.json` sekaligus (dari semua HP). Data langsung terunggah, temuan yang sama tidak menjadi ganda. Bila gagal, tekan **Unggah data lama di HP ini**.
-2. **Setting**: ikuti daftar **hal perlu dibereskan** (item, warna coretan, kata sandi user, dan lainnya).
+2. **Setting**: ikuti daftar **hal perlu dibereskan** (item, warna coretan, dan lainnya).
+3. **Setting → User**: isi nama, peran, dan plant, simpan, lalu buat PIN untuk semua dan bagikan ke masing-masing PIC.
+4. Uji dengan satu plant dulu: satu temuan dari HP PIC harus muncul di Dashboard dan di tab `Data` Google Sheet.
 
 Mulai dari cadangan dengan master paling lengkap: pada server yang masih kosong, master dari HP pertama yang dipakai.
 

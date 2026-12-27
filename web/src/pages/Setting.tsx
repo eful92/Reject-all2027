@@ -1,14 +1,22 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { putKv } from '../db';
-import { BAGIAN, J, KELOMPOK, lines, P, plantList, ROLES, TEKNISI, users, type Master, type User } from '../domain';
+import { aturJenis, BAGIAN, J, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
 import { gabung, type Aturan } from '../impor';
 import Teknis from './Teknis';
 import { adaContoh, cekSiap, hapusContoh, salinItem } from '../siap';
-import { dariTabel, KELOMPOK_ITEM, keTabel, KOLOM_ITEM, lengkapiItem, sheetTabel, SUB_ITEM, subDari } from '../masterItem';
+import JenisItem from './JenisItem';
+import SandiUser from './SandiUser';
+import MasterExcel from './MasterExcel';
+import { dariTabel, kelompokItem, keTabel, KOLOM_ITEM, lengkapiItem, sheetTabel, subDari, subItem } from '../masterItem';
 
-const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
+const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak', 'Excel & Sheet'];
+/** Susunan di layar: dulu yang per plant, lalu yang berlaku umum. */
+const URUT = [0, 3, 6, 2, 1, 4, 5, 7];
+const PER_PLANT = [0, 1, 2, 3, 6];
+/** Tab Setting -> tab di Google Sheet yang mengaturnya. */
+const DARI_SHEET: Record<number, string> = { 0: 'Jenis_item', 2: 'Coretan', 3: 'Master', 4: 'Jenis_defect', 6: 'Rak' };
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
 type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean; alias?: string; opsi?: (baris: string[]) => string[] };
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
@@ -114,9 +122,10 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
 type Props = {
   master: Master; user: User; onSaved: () => void;
   setPassword?: (nama: string, password: string) => Promise<unknown>;
+  buatPin?: () => Promise<{ nama: string; plant: string; peran: string; pin: string }[]>;
   akunAda?: () => Promise<string[]>; // nama yang sudah punya kata sandi di server
 };
-export default function Setting({ master, user, onSaved, setPassword, akunAda }: Props) {
+export default function Setting({ master, user, onSaved, setPassword, buatPin, akunAda }: Props) {
   const [m, setM] = useState(master);
   const [dirty, setDirty] = useState(false);
   const [plant, setPlant] = useState(P[0]);
@@ -126,11 +135,10 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
   const [massal, setMassal] = useState('');
   const [rakKe, setRakKe] = useState(0);
   const [sm, setSm] = useState('');
-  const [akun, setAkun] = useState({ nama: '', password: '' });
   const [versi, setVersi] = useState(0); // tabel dipasang ulang saat master baru masuk dari server
   const [bentrok, setBentrok] = useState(false);
   const diterima = useRef(master);
-  const muat = (x: Master) => { setM(x); setVersi(v => v + 1); setDirty(false); setBentrok(false); };
+  const muat = (x: Master) => { aturJenis(x); setM(x); setVersi(v => v + 1); setDirty(false); setBentrok(false); };
   useEffect(() => {
     if (master === diterima.current) return;
     diterima.current = master;
@@ -140,14 +148,15 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
   const cekAkun = () => { akunAda?.().then(setAda, () => setAda(undefined)); };
   useEffect(() => { cekAkun(); }, [tab, master]); // eslint-disable-line react-hooks/exhaustive-deps
   const tanpaSandi = ada ? users(master).filter(u => !ada.includes(u.nama)).map(u => u.nama) : [];
-  const kurang = cekSiap(m, tanpaSandi);
+  const kurang = cekSiap(m, tanpaSandi).sort((a, b) => +!!a.opsional - +!!b.opsional);
   const wajib = kurang.filter(k => !k.opsional).length;
+  const [semuaKurang, setSemuaKurang] = useState(false);
   const [yakin, setYakin] = useState<'' | 'contoh' | 'salin'>('');
   const d = m.plant[plant];
-  const touch = (next: Master) => { setM(next); setDirty(true); setSm('Ada perubahan yang belum disimpan.'); };
+  const touch = (next: Master) => { aturJenis(next); setM(next); setDirty(true); setSm('Ada perubahan yang belum disimpan.'); };
   const cfg = (p: Partial<typeof d>) => touch({ ...m, plant: { ...m.plant, [plant]: { ...d, ...p } } });
   const key = `${plant}-${tab}-${versi}`;
-  const jumlah = [d.jenis!.length, lines(d.pic).length, lines(d.warna).length, lines(d.item).length, lines(m.defect).length, users(m).length, lines(d.rak).length];
+  const jumlah = [J.length, lines(d.pic).length, lines(d.warna).length, lines(d.item).length, lines(m.defect).length, users(m).length, lines(d.rak).length, 0];
   const namaBaru = baru.replace(/\|/g, '').trim();
   const buatPlant = () => {
     if (!namaBaru || plantList(m).some(p => p.toLowerCase() === namaBaru.toLowerCase())) return;
@@ -177,12 +186,11 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
   return (
     <section id="p2">
       <div id="mf">
-        {user.peran === 'Teknisi' && <Teknis onMaster={onSaved} />}
         <details className="card siap" open={wajib > 0}>
           <summary><b>{wajib ? `${wajib} hal perlu dibereskan` : 'Setelan wajib sudah lengkap'}</b></summary>
           {kurang.length > 0 && (
             <ul>
-              {kurang.map(k => (
+              {(semuaKurang ? kurang : kurang.slice(0, 4)).map(k => (
                 <li key={k.teks} className={k.opsional ? 'opsional' : undefined}>
                   <span>{k.teks}{k.opsional && <em> (boleh menyusul)</em>}</span>
                   <button type="button" aria-label={'Buka: ' + k.teks} onClick={() => { if (k.plant) setPlant(k.plant); setTab(k.tab); document.querySelector('#mf .tabs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}>Buka</button>
@@ -190,8 +198,17 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
               ))}
             </ul>
           )}
+          {kurang.length > 4 && <button type="button" className="tautan" onClick={() => setSemuaKurang(!semuaKurang)}>{semuaKurang ? 'Ringkas' : `Tampilkan ${kurang.length - 4} lagi`}</button>}
           {adaContoh(m) && <button type="button" className="add" onClick={() => massalkan('contoh')}>{yakin === 'contoh' ? 'Ya, hapus semua yang bertulisan CONTOH' : 'Hapus data contoh'}</button>}
         </details>
+        <div className="tabs">
+          {URUT.map(i => (
+            <button type="button" key={TAB[i]} aria-label={TAB[i]} aria-pressed={i === tab} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>
+              <span>{i ? TAB[i] : 'Jenis'}</span>{i !== 7 && <small>{jumlah[i]}</small>}
+            </button>
+          ))}
+        </div>
+        {PER_PLANT.includes(tab) && <>
         <div className="pilihplant">
           <select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{plantList(m).map(n => <option key={n}>{n}</option>)}</select>
           <button type="button" aria-expanded={tambah} onClick={() => setTambah(!tambah)}>{tambah ? 'Batal' : '+ Plant'}</button>
@@ -202,29 +219,20 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
             <button type="button" disabled={!namaBaru || plantList(m).some(p => p.toLowerCase() === namaBaru.toLowerCase())} onClick={buatPlant}>Tambah plant</button>
           </div>
         )}
-        <div className="tabs">
-          {TAB.map((t, i) => (
-            <button type="button" key={t} aria-label={t} aria-pressed={i === tab} className={i === tab ? 'on' : ''} onClick={() => setTab(i)}>
-              <span>{i ? t : 'Jenis'}</span><small>{jumlah[i]}</small>
-            </button>
-          ))}
-        </div>
+        </>}
         {tab === 0 && (
-          <div className="card jenis">
-            <div className="ch"><b>Jenis item aktif</b><small>Hanya yang aktif muncul di form {plant}.</small></div>
-            {J.map(j => <label className="sw" key={j}><span>{j}<small>{Object.keys(KELOMPOK).filter(g => g !== j && KELOMPOK[g].some(s => s.jenis === j)).join(', ')}</small></span><input type="checkbox" checked={d.jenis!.includes(j)} onChange={e => cfg({ jenis: J.filter(y => (y === j ? e.target.checked : d.jenis!.includes(y))) })} /></label>)}
-          </div>
+          <JenisItem key={versi} master={m} plant={plant} onUbah={touch} />
         )}
         {tab === 1 && <Tabel key={key} judul="Daftar PIC" berkas={`pic ${plant}`} info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
         {tab === 2 && <Tabel key={key} judul="Warna coretan" berkas={`warna ${plant}`} info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
-        {!!m.sheet && (tab === 3 || tab === 4) && <p className="darisheet" role="note"><b>Diatur di Google Sheet.</b> Ubah {tab === 3 ? 'item di tab Master' : 'jenis defect di tab Jenis_defect'}. Perubahan di sini untuk data yang sama akan tertimpa isi Sheet.</p>}
+        {m.sheet?.includes(DARI_SHEET[tab]) && <p className="darisheet" role="note"><b>Diatur di Google Sheet,</b> tab {DARI_SHEET[tab]}. Ubah di sana; perubahan di sini akan tertimpa isi Sheet.</p>}
         {tab === 3 && plantList(m).length > 1 && lines(d.item).length > 0 && (
           <button type="button" className="add salin" onClick={() => massalkan('salin')}>{yakin === 'salin' ? `Ya, salin ke ${plantList(m).length - 1} plant lain` : `Salin ${lines(d.item).length.toLocaleString('id-ID')} item ${plant} ke semua plant`}</button>
         )}
         {tab === 3 && <Tabel key={key} kelas="itemtabel" judul="Master item" berkas={`item ${plant}`}
           info={sheetTabel().length ? `Item dari sheet Master sudah tersedia. Tabel ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.` : `Daftar item untuk ${plant}. Isi lewat Import Excel.`}
           cols={[
-            { t: KOLOM_ITEM[0], o: KELOMPOK_ITEM }, { t: KOLOM_ITEM[1], o: SUB_ITEM, opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
+            { t: KOLOM_ITEM[0], o: kelompokItem() }, { t: KOLOM_ITEM[1], o: subItem(), opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
             { t: KOLOM_ITEM[3] }, { t: KOLOM_ITEM[4], num: true, setengah: true }, { t: KOLOM_ITEM[5], num: true, setengah: true },
           ]}
           aturan={{ dasar: sheetTabel(), lengkapi: lengkapiItem }}
@@ -235,15 +243,11 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
         </>}
         {tab === 5 && <>
           <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, plant, dan bagian tiap pengguna. Bagian berlaku untuk PIC dan SPV; tidak dipilih = semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)', kunci: true }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: BAGIAN, aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
-          {setPassword && (
-            <div className="card sandi">
-              <div className="ch"><b>Kata sandi user</b><small>Simpan perubahan user dulu, lalu atur sandinya (min. 8 karakter).</small></div>
-              {tanpaSandi.length > 0 && <p className="err">Belum bisa masuk (belum ada sandi): {tanpaSandi.join(', ')}</p>}
-              <select aria-label="User" value={akun.nama} onChange={e => setAkun({ ...akun, nama: e.target.value })}><option value="">Pilih user</option>{[...users(master).filter(u => u.nama !== TEKNISI.nama), TEKNISI].map(u => <option key={u.nama} value={u.nama}>{u.nama}{tanpaSandi.includes(u.nama) ? ' (belum ada sandi)' : ''}</option>)}</select>
-              <input type="password" aria-label="Kata sandi baru" autoComplete="new-password" value={akun.password} onChange={e => setAkun({ ...akun, password: e.target.value })} />
-              <button type="button" className="add" onClick={() => setPassword(akun.nama, akun.password).then(() => { setSm('Kata sandi disimpan.'); setAkun({ nama: '', password: '' }); cekAkun(); }, e => setSm((e as Error).message))}>Simpan sandi</button>
-            </div>
-          )}
+          {setPassword && buatPin && <SandiUser master={master} tanpaSandi={tanpaSandi} setPassword={setPassword} buatPin={buatPin} onSelesai={cekAkun} />}
+        </>}
+        {tab === 7 && <>
+          <MasterExcel master={m} onUbah={next => { touch(next); setVersi(v => v + 1); }} />
+          {user.peran === 'Teknisi' ? <Teknis onMaster={onSaved} /> : <div className="card teknis"><div className="ch"><b>Sambungan Google Sheet</b><small>{m.sheet?.length ? `Aktif untuk tab ${m.sheet.join(', ')}.` : 'Belum aktif.'} Diatur lewat akun Teknisi: Setting → Excel & Sheet.</small></div></div>}
         </>}
         {tab === 6 && <>
           <Tabel key={key + rakKe} judul="Master rak" berkas={`rak ${plant}`} info={`Rak yang bisa dipilih di ${plant}.`} cols={[{ t: 'Kode rak' }]} value={d.rak || ''} onChange={v => cfg({ rak: v })} />

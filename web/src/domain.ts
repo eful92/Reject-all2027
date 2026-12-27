@@ -1,8 +1,11 @@
 import katalog from './katalog.json';
+import { daftarJenis, JENIS_BAWAAN, KELOMPOK_UTAMA } from '../../server/src/master.js';
 // Aturan bisnis, disalin dari form-reject_versi_4.html. Format data sengaja sama.
 export const P = ['Plant Cibitung', 'Plant Lemah Abang', 'Plant Ngoro']; // bawaan; Admin bisa menambah di Setting
 export const plantList = (m: { plant: object }) => Object.keys(m.plant);
-export const J = ['Pipa Standart', 'Pipa Project', 'Fitting', 'Fitting PPR', 'HDPE', 'Pipa PPR', 'SAFE', 'Kelox', 'PPSU', 'JACKING', 'Lite', 'Lok', 'Explas'];
+/** Jenis item yang berlaku. Diisi aturJenis() dari master: Admin bisa menambah dan menghapus di Setting atau di Sheet. */
+export const J: string[] = [];
+const infoJenis = new Map<string, { kelompok: string; box: boolean }>();
 export const ROLES = ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
@@ -11,16 +14,18 @@ export type Role = (typeof ROLES)[number] | 'Teknisi';
 export type Status = (typeof STATUS)[number];
 export type Field = (typeof K)[number];
 export type Form = Record<Exclude<Field, 'defect'>, string> & { defect: string[] };
-export type Rec = Record<Field, string> & { uid: string; id: number; oleh: string; status: Status; alasan?: string; log?: string[]; hasFoto?: boolean };
+export type Rec = Record<Field, string> & { uid: string; id: number; oleh: string; status: Status; uom?: string; alasan?: string; log?: string[]; hasFoto?: boolean };
 export type PlantCfg = { pic: string; warna: string; item: string; rak?: string; jenis?: string[] };
-export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number; qa?: number; sheet?: number };
+export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number; qa?: number; jenisItem?: string; sheet?: string[] };
 export type User = { nama: string; peran: Role; plant: string; bagian?: string[] };
 
 export const lines = (s?: string) => (s || '').split('\n').map(x => x.trim()).filter(Boolean);
 const cols = (s: string) => s.split('|').map(x => x.trim());
-export const isBox = (j: string) => j.startsWith('Fitting');
+export const isBox = (j: string) => infoJenis.get(j)?.box ?? j.startsWith('Fitting');
 /** Satuan: fitting dihitung per boks (BX), lainnya batang. */
 export const uom = (j: string) => (isBox(j || '') ? 'BX' : 'BTG');
+/** Satuan yang tersimpan di temuan; tetap benar walau jenisnya sudah dihapus. */
+export const uomRec = (r: { jenis: string; uom?: string }) => r.uom || uom(r.jenis);
 export const tanpaLok = (f: Form) => isBox(f.jenis) || f.asal === 'Antar Site';
 export const qtyOk = (v: string) => Number.isInteger(+v) && +v > 0;
 
@@ -34,7 +39,7 @@ export type Sub = { label: string; jenis: string; cocok?: (x: string[]) => boole
 const pipa = (x: string[]) => /PIP[AE]/i.test(x[1]); // Kelox berisi pipa dan fitting sekaligus
 const sheet = (kategori?: string) => (x: string[]) => x[5] === kategori;
 const satu = (jenis: string, label = jenis, cocok?: Sub['cocok']): Sub => ({ label, jenis, cocok });
-export const KELOMPOK: Record<string, Sub[]> = {
+const SUB_BAWAAN: Record<string, Sub[]> = {
   'Pipa Standart': [satu('Pipa Standart')],
   'Pipa Project': [satu('HDPE'), satu('Kelox', 'Kelox', pipa), satu('Pipa PPR'), satu('SAFE'), satu('JACKING'), satu('Pipa Project', 'Pipa Project lain')],
   Fitting: [
@@ -43,18 +48,36 @@ export const KELOMPOK: Record<string, Sub[]> = {
     satu('Fitting', 'Fitting lain', sheet(undefined)), // item buatan Admin di Setting
   ],
 };
+export const KELOMPOK: Record<string, Sub[]> = {};
 /** Pembagian tugas PIC dan SPV. Kosong pada user = semua bagian. */
 export const BAGIAN = ['Pipa Standart', 'Pipa Project', 'Fitting'];
 /** Kelompok sebuah temuan (sama dengan kelompokSql di server/src/app.js). */
 export const kelompokDari = (jenis: string, item: string) =>
   jenis === 'Pipa Retail' ? 'Pipa Standart'
-    : Object.keys(KELOMPOK).find(g => KELOMPOK[g].some(s => s.jenis === jenis && (jenis !== 'Kelox' || s.cocok!([jenis, item])))) || jenis;
+    // jenis bawaan yang sudah dihapus tetap dikenali untuk data lama
+    : [...Object.entries(KELOMPOK), ...Object.entries(SUB_BAWAAN)].find(([, d]) => d.some(s => s.jenis === jenis && (jenis !== 'Kelox' || s.cocok!([jenis, item]))))?.[0] || jenis;
 export const dalamBagian = (u: User, r: { jenis: string; item: string }) => !u.bagian?.length || u.bagian.includes(kelompokDari(r.jenis, r.item));
-/** Jenis yang belum punya kelompok (Lite, Lok, Explas) berdiri sendiri. */
-for (const j of J) if (!Object.values(KELOMPOK).some(s => s.some(x => x.jenis === j))) KELOMPOK[j] = [satu(j)];
+/** Terapkan daftar jenis item dari master. Isi J dan KELOMPOK diganti di tempat supaya semua layar ikut. */
+let jenisKini = '';
+export function aturJenis(m?: { jenisItem?: string }) {
+  const teks = m?.jenisItem || JENIS_BAWAAN;
+  if (teks === jenisKini) return;
+  jenisKini = teks;
+  const daftar = daftarJenis({ jenisItem: teks });
+  infoJenis.clear();
+  for (const [n, kelompok, satuan] of daftar) infoJenis.set(n, { kelompok, box: satuan === 'BX' });
+  J.splice(0, J.length, ...daftar.map(x => x[0]));
+  for (const k of Object.keys(KELOMPOK)) delete KELOMPOK[k];
+  const bawaan = new Set(Object.values(SUB_BAWAAN).flat().map(s => s.jenis));
+  for (const k of KELOMPOK_UTAMA) KELOMPOK[k] = [...SUB_BAWAAN[k].filter(s => infoJenis.has(s.jenis)), ...daftar.filter(x => !bawaan.has(x[0]) && x[1] === k).map(x => satu(x[0]))];
+  for (const [n, k] of daftar) if (!bawaan.has(n) && !k) KELOMPOK[n] = [satu(n)]; // berdiri sendiri
+}
+/** Jenis bawaan punya aturan khusus (sub kategori, Kelox), jadi kelompoknya tidak bisa dipindah. */
+export const jenisBawaan = new Set(Object.values(SUB_BAWAAN).flat().map(s => s.jenis));
+aturJenis();
 
 const tuple = (r: string[]) => [r[0], r[2], r[3], '', r[4], r[1]];
-const semuaSub = Object.values(KELOMPOK).flat();
+const semuaSub = Object.values(SUB_BAWAAN).flat();
 const subRow = (r: string[]) => semuaSub.find(s => s.jenis === r[0] && (s.cocok?.(tuple(r)) ?? true));
 const subByItem = new Map(ITEM_BAWAAN.map(r => [r[2], subRow(r)?.label || '']));
 /** Relasi item → sub kategori (dipakai filter Dashboard). */
@@ -158,7 +181,7 @@ export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
   const kg = num(r.tonase) * 1000;
   return [
     r.id > 1e11 ? tglSheet(new Date(+dibuat - dibuat.getTimezoneOffset() * 6e4).toISOString()) : '', minggu(r.tgl), r.plant, r.asalplant, tglSheet(r.tgl), r.pic,
-    r.jenis, uom(r.jenis), r.scan, r.boxid || '0', r.artikel, r.item,
+    r.jenis, uomRec(r), r.scan, r.boxid || '0', r.artikel, r.item,
     kg && +r.qty ? angkaSheet(kg / +r.qty) : '', kg ? angkaSheet(kg) : '', r.asal, r.defect, r.kategori, r.qty, r.rak, r.tumpak,
     r.hasFoto ? 'Ada foto' : '', r.warna, r.harga ? String(num(r.harga)) : '', String(num(r.total)), r.nosj, tglSheet(r.tglkirim), tglSheet(r.tglsampai),
     `${r.jenis}-${r.uid.startsWith('legacy-') ? r.uid.replace(/-/g, '') : r.uid.replace(/-/g, '').slice(0, 8)}`,
@@ -166,7 +189,7 @@ export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
 }
 /** Kelompok produk mengikuti form: Fitting, PPSU, dan Kelox non-pipa masuk Fitting. */
 export const produk = (r: { jenis: string; item: string }) =>
-  isBox(r.jenis) || r.jenis === 'PPSU' || (r.jenis === 'Kelox' && !pipa(['', r.item])) ? 'Fitting' : 'Pipa';
+  isBox(r.jenis) || infoJenis.get(r.jenis)?.kelompok === 'Fitting' && r.jenis !== 'Kelox' || r.jenis === 'PPSU' || (r.jenis === 'Kelox' && !pipa(['', r.item])) ? 'Fitting' : 'Pipa';
 export const toCsv = (list: Rec[]) => [SHEET, ...list.map(barisSheet)].map(b => b.map(csvCell).join(',')).join('\n');
 
 /** Area = huruf depan kode rak: "A1-B1" -> A. Kata "Rak" dan kode plant di depannya diabaikan. */
@@ -190,6 +213,9 @@ export const namaJenis = (j: string) => (j === 'Pipa Retail' ? 'Pipa Standart' :
 /** Melengkapi master lama dengan nilai yang ditambahkan versi-versi sebelumnya. */
 export function normalizeMaster(input: Master): Master {
   const m: Master = structuredClone(input);
+  m.jenisItem ??= JENIS_BAWAAN;
+  if (!Array.isArray(m.sheet)) delete m.sheet;
+  aturJenis(m);
   if (!m.katalog) { // sekali saja: daftar defect dan kategori mengikuti sheet
     m.katalog = 1;
     m.antar = 1;
@@ -203,7 +229,7 @@ export function normalizeMaster(input: Master): Master {
     const d = m.plant[p];
     const i = P.indexOf(p);
     d.rak ??= i === 0 || i === 1 ? ['A-01', 'A-02', 'B-01'].map(x => `CONTOH Rak ${i ? 'LA' : 'CBT'} ${x}`).join('\n') : '';
-    d.jenis = [...new Set((d.jenis ?? J).map(namaJenis))];
+    d.jenis = [...new Set((d.jenis ?? J).map(namaJenis))].filter(j => J.includes(j));
     d.item = d.item.replace(/^\s*Pipa Retail\s*\|/gm, 'Pipa Standart|');
   });
   m.defect = m.defect.replace(/CONTOH Gudang/g, 'Warehouse');

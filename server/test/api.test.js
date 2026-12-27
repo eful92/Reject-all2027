@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, kelompok, kelompokSql, pgConfig } from '../src/app.js';
 import { kirimSheet } from '../src/sheet.js';
-import { gabungMaster } from '../src/master.js';
+import { gabungMaster, keTab } from '../src/master.js';
 
 test('database kosong: schema terpasang dari awal', async () => {
   const pg = (await import('pg')).default;
@@ -63,6 +63,10 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   const st = `/records/${rec.uid}/status`;
   const ubah = `/records/${rec.uid}`;
   assert.equal((await call(spvL, 'PUT', ubah, { qty: '9' })).status, 403);
+  // PIC boleh memperbaiki miliknya sendiri selama 24 jam
+  assert.equal((await call(budi, 'PUT', ubah, { qty: '9' })).status, 200);
+  assert.equal((await call(sari, 'PUT', ubah, { qty: '9' })).status, 403);
+  await app.pool.query("UPDATE records SET created_at = now() - interval '25 hours'");
   assert.equal((await call(budi, 'PUT', ubah, { qty: '9' })).status, 403);
   assert.equal((await call(spvC, 'PUT', ubah, { qty: '5', plant: 'Plant Lemah Abang' })).status, 200);
   const sesudah = (await call(spvC, 'GET', '/records')).body.rows[0];
@@ -104,7 +108,7 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(null, 'POST', '/lupa', { nama: 'Sari', kode: ' rahasia-admin ', baru: 'sandi-lupa-99' })).status, 200);
   assert.equal((await call(lama, 'GET', '/records')).status, 401);
   assert.ok(await login('Sari', 'sandi-lupa-99'));
-  for (let i = 0; i < 9; i++) await call(null, 'POST', '/lupa', { nama: 'Sari', kode: 'salah', baru: 'sandi-lupa-99' });
+  for (let i = 0; i < 10; i++) await call(null, 'POST', '/lupa', { nama: 'Sari', kode: 'salah', baru: 'sandi-lupa-99' });
   assert.equal((await call(null, 'POST', '/lupa', { nama: 'Sari', kode: 'rahasia-admin', baru: 'sandi-lupa-99' })).status, 429);
 
   // ganti sandi sendiri: perlu sandi lama, sesi lain dicabut, sesi ini tetap
@@ -153,16 +157,17 @@ test('foto di Google Drive lewat Apps Script', async t => {
   const sheets = new Map();
   const sheet = d => ({
     getLastRow: () => d.length, getLastColumn: () => d[0]?.length || 0, deleteRow: n => d.splice(n - 1, 1),
-    getDataRange: () => ({ getValues: () => d }),
+    getDataRange: () => ({ getValues: () => d }), setFrozenRows() {}, getMaxRows: () => 1000,
     getRange: (r, c, nr, nc) => ({
       getValues: () => Array.from({ length: nr }, (_, i) => Array.from({ length: nc }, (_, j) => d[r - 1 + i]?.[c - 1 + j] ?? '')),
       getFormulas: () => Array.from({ length: nr }, () => Array(nc).fill('')),
+      setFontWeight() { return this; }, setBackground() { return this; }, setFontColor() { return this; }, setDataValidation() {},
       setValues: v => v.forEach((baris, i) => { d[r - 1 + i] ??= []; baris.forEach((x, j) => { d[r - 1 + i][c - 1 + j] = x; }); }),
     }),
   });
-  const buku = { getName: () => 'Rekap', getSheetByName: n => sheets.has(n) ? sheet(sheets.get(n)) : null, insertSheet: n => { sheets.set(n, []); return sheet(sheets.get(n)); } };
+  const buku = { getName: () => 'Rekap', getUrl: () => 'https://docs.google.com/spreadsheets/d/x/edit', getSheetByName: n => sheets.has(n) ? sheet(sheets.get(n)) : null, insertSheet: n => { sheets.set(n, []); return sheet(sheets.get(n)); } };
   const gs = vm.createContext({
-    SpreadsheetApp: { getActiveSpreadsheet: () => buku },
+    SpreadsheetApp: { getActiveSpreadsheet: () => buku, newDataValidation: () => { const o = { requireValueInRange: () => o, setAllowInvalid: () => o, build: () => o }; return o; } },
     DriveApp: { getFoldersByName: () => iter([folder]), createFolder: () => folder, getFileById: id => files.get(id) || luar },
     LockService: { getScriptLock: () => ({ waitLock() {}, releaseLock() {} }) },
     Utilities: { base64Decode: s => Buffer.from(s, 'base64'), base64Encode: b => Buffer.from(b).toString('base64'), newBlob: (bytes, mime, name) => ({ bytes, mime, name }) },
@@ -213,6 +218,19 @@ test('foto di Google Drive lewat Apps Script', async t => {
   assert.deepEqual([data.length, sel('Nama Item'), sel('Scan'), data[1][28]], [3, "'=1+1", "'00012", 'punya saya']);
   tulis([], ['X-1']);
   assert.equal(data.length, 2);
+  // tab master dibuat dari aplikasi; yang sudah berisi tidak disentuh; isinya terbaca utuh kembali
+  sheets.set('Rak', [['Plant', 'Kode rak'], ['Cibitung', 'Z9']]);
+  const m = { plant: { 'Plant Cibitung': { pic: 'x', item: 'Fitting|Elbow|0012|2500|0.5|Fittng Lokal\nPipa Standart|=Pipa||1000|5', warna: 'Merah', rak: 'A1-B1' }, 'Plant Lemah Abang': { pic: '', item: 'Pipa Standart|=Pipa||1000|5', warna: '', rak: '' } }, defect: 'Produksi|Basah|Pipa', kategori: 'Handling Muat|HDPE' };
+  const buat = tanya({ kunci, aksi: 'siapkan', tab: keTab(m) });
+  assert.deepEqual([buat.ada, buat.dibuat.length], [['Rak'], 5]);
+  assert.equal(tanya({ kunci, aksi: 'siapkan', tab: keTab(m) }).dibuat.length, 0); // diulang: tidak ada yang tertimpa
+  const { tab } = tanya({ kunci, aksi: 'master' });
+  const polos = Object.fromEntries(Object.entries(tab).map(([k, v]) => [k, v.map(r => r.map(x => (typeof x === 'string' ? x.replace(/^'/, '') : x)))])); // Sheets asli menyembunyikan tanda petik
+  const h = gabungMaster(m, polos);
+  assert.deepEqual(h.master.plant['Plant Cibitung'].item.split('\n').sort(), m.plant['Plant Cibitung'].item.split('\n').sort());
+  assert.deepEqual([h.master.plant['Plant Lemah Abang'].item, h.master.plant['Plant Cibitung'].rak, h.master.defect, h.master.kategori, h.salah], ['Pipa Standart|=Pipa||1000|5', 'Z9', m.defect, m.kategori, []]);
+  const cek = tanya({ kunci, aksi: 'cek' });
+  assert.deepEqual([cek.versi, cek.url.startsWith('https://docs.google.com/')], [2, true]);
   // file di luar folder foto dan kunci salah ditolak
   assert.ok(tanya({ kunci, aksi: 'ambil', id: 'lain' }).error);
   assert.equal(tanya({ kunci: 'salah', aksi: 'cek' }).error, 'Kunci salah');
@@ -302,7 +320,7 @@ test('Teknisi: link Apps Script disimpan di database, inputan tertulis ke sheet'
     const b = JSON.parse(s); terima.push(b);
     const out = mati ? { error: 'mati' }
       : b.aksi === 'cek' ? { ok: true, sheet: 'Rekap' }
-        : b.aksi === 'master' ? { master: [['Jenis item'], ['Lok']], defect: [] }
+        : b.aksi === 'master' ? { tab: {} }
           : b.aksi === 'simpan' ? { id: 'file-1' } : { ok: true };
     res.end(JSON.stringify(out));
   });
@@ -386,18 +404,26 @@ test('data lama punya ID sheet sendiri, view lama diperbarui, qty edit diperiksa
   assert.equal((await call(admin, 'GET', '/records?since=1.5')).status, 200);
 });
 
-test('gabungMaster: sheet menang, sel dan sheet kosong tidak menghapus', () => {
-  const kepala = ['Jenis item', 'Category', 'Article', 'Nama Item', 'BERAT', 'HARGA'];
-  const m = { plant: { A: { item: 'Pipa Standart|Pipa X||1000|5\nFitting|Hanya di aplikasi|Z|1|1' }, B: { item: '' } }, defect: 'Produksi|Basah' };
-  const h = gabungMaster(m, [kepala, ['Pipa Retail', '', '', 'Pipa X', 6.5, ''], ['Fitting', 'Fittng Lokal', '0012', 'Elbow', '', 2500], ['Ngawur', '', '', 'Y', '', '']],
-    [['Jenis_cacat', 'Asal Reject', 'jenis_Fisik'], ['Retak', 'Produksi', 'Pipa']]);
-  assert.deepEqual(h.master.plant.A.item.split('\n'), ['Fitting|Hanya di aplikasi|Z|1|1', 'Pipa Standart|Pipa X||1000|6.5', 'Fitting|Elbow|0012|2500||Fittng Lokal']);
-  assert.equal(h.master.plant.B.item.split('\n').length, 2);
-  assert.deepEqual([h.master.defect, h.item, h.defect, h.dilewati, h.berubah], ['Produksi|Retak|Pipa', 2, 1, 1, true]);
-  const lagi = gabungMaster(h.master, [kepala, ['Pipa Standart', '', '', 'Pipa X', 6.5, '']], [], h.nama);
-  assert.deepEqual(lagi.master.plant.A.item.split('\n'), ['Fitting|Hanya di aplikasi|Z|1|1', 'Pipa Standart|Pipa X||1000|6.5']); // Elbow dihapus dari sheet
-  const kosong = gabungMaster(lagi.master, [], [], lagi.nama);
-  assert.deepEqual([kosong.berubah, kosong.nama], [false, lagi.nama]);
+test('gabungMaster: tab menang, plant, jenis baru, sel dan tab kosong', () => {
+  const kepala = ['Jenis item', 'Category', 'Article', 'Nama Item', 'BERAT', 'HARGA', 'Plant'];
+  const m = { plant: { 'Plant A': { item: 'Pipa Standart|Pipa X||1000|5\nFitting|Hanya di aplikasi|Z|1|1\nPipa Standart|CONTOH Pipa||1|1', rak: 'lama', warna: 'w' }, 'Plant B': { item: '', warna: '', jenis: ['Fitting'] } }, defect: 'Produksi|Basah' };
+  const h = gabungMaster(m, {
+    Jenis_item: [['Jenis item', 'Kelompok', 'Satuan'], ['Pipa Standart', 'Pipa Standart', 'BTG'], ['Fitting', 'Fitting', 'BX'], ['Conduit', 'Pipa Project', 'btg'], ['Valve', '', 'box']],
+    Master: [kepala, ['Pipa Retail', '', '', 'Pipa X', 6.5, '', ''], ['Fitting', 'Fittng Lokal', '0012', 'Elbow', '', 2500, 'B'], ['conduit', '', '', 'C1', '', '', 'Plant A, plant b'], ['Ngawur', '', '', 'Y', '', '', ''], ['Fitting', '', '', 'Z1', '', '', 'Plant Q']],
+    Jenis_defect: [['Jenis_cacat', 'Asal Reject', 'jenis_Fisik'], ['Retak', 'Produksi', 'Pipa']],
+    Rak: [['Plant', 'Kode rak'], ['A', 'A1-B1'], ['A', 'A1-B1'], ['Entah', 'X']], Coretan: [['Plant', 'Warna'], ['', 'Merah']],
+  });
+  const a = h.master.plant['Plant A'], b = h.master.plant['Plant B'];
+  assert.deepEqual(a.item.split('\n'), ['Fitting|Hanya di aplikasi|Z|1|1', 'Pipa Standart|Pipa X||1000|6.5', 'Conduit|C1|||']);
+  assert.deepEqual(b.item.split('\n'), ['Pipa Standart|Pipa X|||6.5', 'Fitting|Elbow|0012|2500||Fittng Lokal', 'Conduit|C1|||']);
+  assert.deepEqual([h.master.jenisItem.split('\n').slice(2), b.jenis, a.rak, b.rak, a.warna, b.warna], [['Conduit|Pipa Project|BTG', 'Valve||BX'], ['Fitting', 'Conduit', 'Valve'], 'A1-B1', undefined, 'Merah', 'Merah']);
+  assert.deepEqual([h.master.defect, h.salah.length, h.berubah, h.jumlah.Master], ['Produksi|Retak|Pipa', 3, true, 3]);
+  const lagi = gabungMaster(h.master, { Master: [kepala, ['Pipa Standart', '', '', 'Pipa X', 6.5, '', '']] }, h.nama);
+  assert.deepEqual(lagi.master.plant['Plant B'].item, 'Pipa Standart|Pipa X|||6.5'); // Elbow dan C1 dihapus dari sheet
+  const kosong = gabungMaster(lagi.master, {}, lagi.nama);
+  assert.deepEqual([kosong.berubah, kosong.nama, kosong.dipakai], [false, lagi.nama, []]);
+  const ulang = gabungMaster(h.master, keTab(h.master), h.nama); // unduh lalu import tanpa perubahan
+  assert.deepEqual([ulang.salah, ulang.jumlah.Jenis_item, new Set(ulang.master.plant['Plant A'].item.split('\n'))], [[], 4, new Set(a.item.split('\n'))]);
 });
 
 test('master diambil otomatis dari Sheet saat aplikasi sinkron', async t => {
@@ -408,7 +434,7 @@ test('master diambil otomatis dari Sheet saat aplikasi sinkron', async t => {
     let s = ''; for await (const c of req) s += c;
     const { aksi } = JSON.parse(s);
     if (aksi === 'master') ambil++;
-    res.end(JSON.stringify(mati ? { error: 'mati' } : aksi === 'cek' ? { ok: true, sheet: 'Rekap' } : aksi === 'master' ? { master: item, defect: [] } : { ok: true }));
+    res.end(JSON.stringify(mati ? { error: 'mati' } : aksi === 'cek' ? { ok: true, sheet: 'Rekap' } : aksi === 'master' ? { tab: { Master: item } } : { ok: true }));
   });
   await new Promise(r => gs.listen(0, r));
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, adminPassword: 'rahasia-admin', polaScript: /^http:\/\/localhost:\d+\/exec$/ });
@@ -458,4 +484,56 @@ test('schema: temuan yang masih menunggu validasi menjadi sah dan terkirim ke HP
     assert.equal((await app.pool.query('SELECT rev::int FROM counter')).rows[0].rev, 12);
     await app.close();
   }
+});
+
+test('PIN: daftar nama, PIN massal, aturan, dan batas percobaan', async t => {
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, adminPassword: 'rahasia-admin' });
+  await app.pool.query("TRUNCATE photos, records, master, kv, config; DELETE FROM passwords WHERE nama<>'Admin'");
+  await new Promise(r => app.server.listen(0, r));
+  t.after(() => app.close());
+  const call = async (token, method, path, body) => {
+    const res = await fetch(`http://localhost:${app.server.address().port}${path}`, { method, body: body && JSON.stringify(body), headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: res.status, body: await res.json() };
+  };
+  const masuk = (nama, password) => call(null, 'POST', '/login', { nama, password });
+  assert.deepEqual((await call(null, 'GET', '/pengguna')).body, { plant: [], user: [] });
+  const admin = (await masuk('Admin', 'rahasia-admin')).body.token;
+  const plant = Object.fromEntries(['P1', 'P2', 'P3', 'P4', 'P5'].map(p => ['Plant ' + p, { item: '' }]));
+  const users = 'Budi|PIC|Plant P1\nSari|PIC|Plant P5\nSpv|SPV|Plant P1\nQa|SPV QA|Plant P2\nBos|Manager|Plant P1\nAdmin|Admin|Plant P1';
+  await call(admin, 'PUT', '/master', { master: { plant, defect: '', users }, version: 0 });
+  await call(admin, 'POST', '/password', { nama: 'Sari', password: 'sandi-panjang' });
+  // publik: hanya nama dan plant peran ber-PIN; Admin dan Manager tidak ikut
+  let d = (await call(null, 'GET', '/pengguna')).body;
+  assert.equal(d.plant.length, 5);
+  assert.deepEqual(d.user.map(u => [u.nama, u.siap, u.pin]), [['Budi', false, false], ['Sari', true, false], ['Spv', false, false], ['Qa', false, false]]);
+  assert.equal((await call(null, 'POST', '/pin/massal')).status, 401);
+  const pin = (await call(admin, 'POST', '/pin/massal')).body.user;
+  assert.deepEqual(pin.map(u => u.nama), ['Budi', 'Spv', 'Qa']);
+  assert.ok(pin.every(u => /^\d{6}$/.test(u.pin)));
+  assert.equal((await call(admin, 'POST', '/pin/massal')).body.user.length, 0);
+  d = (await call(null, 'GET', '/pengguna')).body;
+  assert.ok(d.user.every(u => u.siap && !('hash' in u)));
+  const budi = await masuk('Budi', pin[0].pin);
+  assert.deepEqual([budi.status, budi.body.pin, budi.body.plant], [200, true, 'Plant P1']);
+  assert.equal((await call(budi.body.token, 'POST', '/pin/massal')).status, 403);
+  // aturan PIN
+  const ganti = (nama, password) => call(admin, 'POST', '/password', { nama, password });
+  for (const [nama, p, st] of [['Budi', '12345', 400], ['Budi', '111111', 400], ['Budi', '123456', 400], ['Budi', '480213', 200], ['Bos', '480213', 400], ['Bos', 'sandi-bos-1', 200]]) assert.equal((await ganti(nama, p)).status, st, nama + p);
+  assert.equal((await call(budi.body.token, 'GET', '/records')).status, 401); // PIN diganti Admin: sesi lama putus
+  // serentak pun hanya 10 yang sempat diperiksa
+  const banyak = await Promise.all(Array.from({ length: 30 }, () => masuk('Budi', '000001')));
+  assert.equal(banyak.filter(x => x.status === 401).length, 10);
+  assert.equal((await masuk('Budi', '480213')).status, 429);
+
+  // jenis buatan Admin: masuk kelompoknya, satuannya tersimpan
+  const v = (await call(admin, 'GET', '/master')).body;
+  await call(admin, 'PUT', '/master', { version: v.version, master: { ...v.master, jenisItem: "Pipa Standart|Pipa Standart|BTG\nVal've|Fitting|BX", users: users.replace('Spv|SPV|Plant P1', 'Spv|SPV|Plant P1|Fitting') } });
+  const rec = { uid: 'uid-jenis-01', tgl: '2026-12-26', asal: 'Warehouse', plant: 'Plant P1', pic: 'x', jenis: "Val've", item: 'V', defect: 'B', kategori: 'K', qty: '2', status: 'Tervalidasi', uom: 'BX' };
+  assert.equal((await call(admin, 'POST', '/import', rec)).status, 200);
+  await call(admin, 'POST', '/import', { ...rec, uid: 'uid-jenis-02', jenis: 'Pipa Standart', uom: 'BTG' });
+  const spv = (await masuk('Spv', pin[1].pin)).body.token;
+  assert.deepEqual((await call(spv, 'GET', '/records')).body.rows.map(r => r.uid), ['uid-jenis-01']);
+  assert.equal((await call(spv, 'PUT', '/records/uid-jenis-01', { qty: '3' })).status, 200);
+  assert.equal((await call(spv, 'PUT', '/records/uid-jenis-02', { qty: '3' })).status, 403);
+  assert.deepEqual((await app.pool.query('SELECT "Uom" AS u FROM rekap_temuan ORDER BY "Nama Item", "Uom"')).rows.map(r => r.u), ['BTG', 'BX']);
 });

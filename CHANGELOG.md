@@ -1,5 +1,12 @@
 # Changelog
 
+- 2026-12-28: **Login PIC**: pilih plant, pilih nama, PIN 6 angka. PIN dibuat sekaligus oleh Admin. Batas 10 percobaan kini juga berlaku untuk kiriman serentak.
+- 2026-12-28: **Konfigurasi**: jenis item bisa ditambah dan dihapus; semua master dalam satu Excel; Google Sheet lewat tiga langkah dengan tab yang dibuat otomatis.
+- 2026-12-28: **Dashboard**: BTG, BX, tonase, dan qty tampil bersama tanpa filter; tren tiap area dibanding area lain dan bulan lalu; dashboard khusus SPV QA; Cetak / PDF dan Bagikan ringkasan ke WhatsApp.
+- 2026-12-28: PIC bisa memperbaiki atau menghapus temuannya sendiri selama 24 jam.
+- 2026-12-28: Perbaikan: di HP yang dipakai bergantian, foto dan perubahan yang belum terkirim tidak lagi hilang saat orang lain masuk. Ada peringatan saat keluar dan catatan di layar login.
+- 2026-12-28: Di Vercel aplikasi selalu online; setelan yang kurang disebutkan di layar login.
+
 - 2026-12-28: Dashboard: bagian **Antar Site** berisi pareto plant pengirim, pareto defect, dan rute kirim; pengirim tertinggi masuk catatan otomatis.
 
 - 2026-12-28: Dashboard dan mode TV: **Pareto Jenis Handling** (category defect) berdampingan dengan pareto defect, dan masuk catatan otomatis.

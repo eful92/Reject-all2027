@@ -1,7 +1,7 @@
 /* Daftar setelan yang belum beres sebelum aplikasi dipakai, supaya pengaturan awal tinggal diikuti. */
 import { ITEM_BAWAAN, lines, plantList, users, type Master } from './domain';
 
-export const TAB_SETTING = { pic: 1, warna: 2, item: 3, user: 5, rak: 6 };
+export const TAB_SETTING = { pic: 1, warna: 2, item: 3, user: 5, rak: 6, sheet: 7 };
 export type Kurang = { teks: string; tab: number; plant?: string; opsional?: boolean };
 
 const contoh = (x: string) => /\bCONTOH\b/.test(x);

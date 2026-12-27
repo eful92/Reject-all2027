@@ -4,7 +4,7 @@ import { normalizeMaster, users, type Master, type Rec, type User } from './doma
 
 export const API = (import.meta.env.VITE_API_URL as string | undefined)?.replace(/\/$/, '') || '';
 export const ONLINE_MODE = !!API;
-export type Session = User & { token: string };
+export type Session = User & { token: string; pin?: boolean };
 export class HttpError extends Error { constructor(public status: number, msg: string) { super(msg); } }
 
 export async function api(path: string, init: RequestInit = {}) {
@@ -26,10 +26,11 @@ export async function api(path: string, init: RequestInit = {}) {
   return res;
 }
 
-/** Buang salinan server di HP ini lalu tarik ulang dari awal. */
+/** Buang salinan server di HP ini lalu tarik ulang dari awal. Temuan yang masih di antrian (juga milik user lain) tidak disentuh. */
 async function buangSalinan() {
-  const tx = (await db).transaction(['records', 'photos'], 'readwrite');
-  for (const r of await tx.objectStore('records').getAll()) if (r.remote) { tx.objectStore('records').delete(r.uid); tx.objectStore('photos').delete(r.uid); }
+  const tx = (await db).transaction(['records', 'photos', 'outbox'], 'readwrite');
+  const antri = new Set((await tx.objectStore('outbox').getAll()).map(o => ('uid' in o ? o.uid : '')));
+  for (const r of await tx.objectStore('records').getAll()) if (r.remote && !antri.has(r.uid)) { tx.objectStore('records').delete(r.uid); tx.objectStore('photos').delete(r.uid); }
   await tx.done;
   await putKv('rev', 0);
 }
@@ -50,6 +51,13 @@ export async function login(nama: string, password: string) {
 export async function logout() {
   await api('/logout', { method: 'POST' }).catch(() => {});
   await (await db).delete('kv', 'session');
+}
+
+/** Jumlah temuan atau setelan di HP ini yang belum terkirim, per nama. */
+export async function belumTerkirim() {
+  const per = new Map<string, Set<string>>();
+  for (const o of await (await db).getAll('outbox')) per.set(o.by, (per.get(o.by) ?? new Set()).add('uid' in o ? o.uid : 'master'));
+  return [...per].map(([nama, isi]) => ({ nama, n: isi.size }));
 }
 
 async function send(op: Op) {
@@ -76,6 +84,7 @@ async function send(op: Op) {
 async function push(me: string) {
   const d = await db;
   const blocked = new Set<string>();
+  let gagalServer = 0; // 5xx beruntun
   for (const key of await d.getAllKeys('outbox')) {
     const op = await d.get('outbox', key);
     if (!op || op.by !== me) continue;
@@ -84,8 +93,15 @@ async function push(me: string) {
     try {
       await send(op);
       await d.delete('outbox', key);
+      gagalServer = 0;
     } catch (e) {
-      if (!(e instanceof HttpError) || e.status >= 500 || e.status === 401 || e.status === 429) throw e;
+      if (!(e instanceof HttpError) || e.status === 401 || e.status === 429) throw e;
+      if (e.status >= 500) {
+        // satu data bermasalah tidak menahan yang lain; dua kali beruntun berarti server memang sedang gangguan
+        if (++gagalServer > 1) throw e;
+        blocked.add(id);
+        continue;
+      }
       if ((op.t === 'status' || op.t === 'edit' || op.t === 'master') && (e.status === 409 || e.status === 403)) {
         // bentrok dengan perangkat lain: ikuti server, dan beri tahu pengguna
         await d.delete('outbox', key);
