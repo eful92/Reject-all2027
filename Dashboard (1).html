@@ -1590,7 +1590,7 @@ function pisahBox(rows, items, kunci){
 function grafikPareto(items, lebar0, batas){
   var jml = total(items, function(x){ return x.v; }) || 1;
   items = items.slice(0, batas || 8);
-  var W = Math.min(lebar0 || 9999, lebarGrafik()), H = 320, L = 58, R = 44, T = 18, B = 86;
+  var W = Math.min(lebar0 || 9999, lebarGrafik()), H = 320, L = W < 420 ? 76 : 58, R = W < 420 ? 40 : 44, T = 18, B = 86;
   var x0 = L, x1 = W - R, y0 = T, y1 = H - B;
   var n = items.length || 1, lebar = (x1 - x0) / n, bw = Math.min(34, lebar * 0.6);
   var sk = skala(items.length ? items[0].v : 1);
