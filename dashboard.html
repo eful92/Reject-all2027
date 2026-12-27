@@ -420,7 +420,7 @@ body.satu-layar .insight li{font-size:clamp(10px,.46vw,20px)}
 
 body.satu-layar .layar{display:grid;gap:clamp(8px,.48vw,20px);min-height:0}
 body.satu-layar .layar--atas{grid-template-columns:1.55fr 1fr}
-body.satu-layar .layar--bawah{grid-template-columns:1fr 1fr 1.15fr 1.35fr}
+body.satu-layar .layar--bawah{grid-template-columns:1fr 1fr .9fr 1.1fr 1.3fr}
 body.satu-layar .card{display:flex;flex-direction:column;min-height:0;
   padding:clamp(9px,.5vw,22px) clamp(11px,.6vw,26px)}
 body.satu-layar .card__head{margin-bottom:clamp(4px,.3vw,12px)}
@@ -763,6 +763,7 @@ var DIMS = [
   { key:'thn',    label:'Tahun' },
   { key:'bln',    label:'Bulan' },
   { key:'week',   label:'Week' },
+  { key:'area',   label:'Area Rak' },
   { key:'asal',   label:'Asal Reject' },
   { key:'kat',    label:'Kategori Reject' },
   { key:'defect', label:'Jenis Defect' },
@@ -1001,6 +1002,12 @@ function mingguKe(thn, bln, tgl){
   return Math.max(1, Math.ceil((tgl + new Date(thn, bln - 1, 1).getDay() - 1) / 7));
 }
 
+/** Area = huruf depan kode rak: "A1-B1" -> A (sama dengan areaRak di web/src/domain.ts). */
+function areaRak(rak){
+  var m = /^[A-Z]/.exec(String(rak || '').toUpperCase().replace(/^\s*(CONTOH\s+)?(RAK\s+)?((CBT|LA)\s+)?/, ''));
+  return m ? m[0] : '';
+}
+
 function susunData(records){
   function angka(v){ return +String(v || 0).replace(/\./g, '').replace(',', '.') || 0; }
   var rows = records.filter(function (r){ return r.status !== 'Ditolak'; }).map(function (r){
@@ -1013,13 +1020,12 @@ function susunData(records){
       kirim: r.tglkirim || '', sampai: r.tglsampai || '',
       tgl: r.tgl, thn: +p[0] || 0, bln: +p[1] || 0,
       week: p[2] ? 'Week ' + mingguKe(+p[0], +p[1], +p[2]) : '',
-      area: '', asal: r.asal, kat: r.kategori, defect: defect,
+      area: areaRak(r.rak), asal: r.asal, kat: r.kategori, defect: defect,
       defectList: defect ? defect.split(', ') : [],
       warna: r.warna, pic: r.pic, item: r.item, art: r.artikel || '',
       grup: (window.parent && window.parent.subItem) ? window.parent.subItem(r.item) : '',
       kelas: '', jenis: r.jenis, rak: r.rak,
-      qty: angka(r.qty), kg: angka(r.tonase) * 1000, rp: angka(r.total),
-      valid: r.status === 'Tervalidasi'
+      qty: angka(r.qty), kg: angka(r.tonase) * 1000, rp: angka(r.total)
     };
   });
   var tahun = {};
@@ -1042,6 +1048,7 @@ function dataContoh(){
                ['STD AW 1 1/4" SC 4M',1.77,27593]];
 
   var s = 7;
+  var rakDemo;
   function acak(){ s = (s * 16807) % 2147483647; return s / 2147483647; }
   function pilih(a){ return a[Math.floor(acak() * a.length)]; }
 
@@ -1067,12 +1074,13 @@ function dataContoh(){
           kirim:'', sampai:'',
           tgl:y + '-' + ('0'+b).slice(-2) + '-' + ('0'+d).slice(-2), thn:y, bln:b,
           week:'Week ' + mingguKe(y, b, d),
-          area:pilih(area), asal:asalR, kat:pilih(kat), defect:pilih(defek),
+          area:'', asal:asalR, kat:pilih(kat), defect:pilih(defek),
           warna:pilih(warna), pic:pilih(pic), item:it[0], art:'1017201',
           grup:pilih(grup), kelas:pilih(['A','B','C']), jenis:'AW',
-          rak:'R' + (1 + Math.floor(acak() * 8)),
-          qty:q, kg:Math.round(it[1] * q * 100) / 100, rp:it[2] * q, valid:acak() > 0.08
+          rak:(rakDemo = pilih(['A','A','A','B','B','C','D']) + (1 + Math.floor(acak() * 8))),
+          qty:q, kg:Math.round(it[1] * q * 100) / 100, rp:it[2] * q
         });
+        rows[rows.length - 1].area = areaRak(rakDemo);
       }
     }
   });
@@ -1793,6 +1801,7 @@ function layarPenuh(rows, years, banyakTahun) {
         ? kartu('Perbandingan Plant', '', daftarBatang(kelompok(rows, 'plant', M().get)), '')
         : kartu('Kategori Reject', '', donat(rows, 'kat'), ''))
     + kartu('Asal Reject', '', donat(rows, 'asal'), '')
+    + kartu('Reject per Area Rak', '', daftarBatang(perArea(rows).slice(0, 8).map(function(a){ return { k:a.nama, v:a.q }; })), '')
     + kartu('8 Item Terbanyak', '', daftarBatang(kelompok(rows, 'item', M().get).slice(0, 8)), '')
     + pojok;
 
@@ -1805,58 +1814,6 @@ function layarPenuh(rows, years, banyakTahun) {
 /* ============================================================
    3.6 PENYUSUNAN TAMPILAN
    ========================================================== */
-/* ---- Panel eksekutif: batang, tonase, dan rupiah sekaligus, tanpa pilihan satuan ---- */
-function eksekutif(rows, hanyaKartu){
-  var seri = [
-    { n:'Jumlah', c:'#213a37', get:function(r){ return r.qty; }, fmt:function(v){ return num(v); }, sat:sat() },
-    { n:'Tonase', c:'#a9762a', get:function(r){ return r.kg; }, fmt:function(v){ return num(v / 1000, 2); }, sat:'ton' },
-    { n:'Nilai kerugian', c:'#4f6f52', get:function(r){ return r.rp; }, fmt:rupiahRingkas, sat:'' }
-  ];
-  seri.forEach(function(s){ s.m = perBulan(rows, s.get); s.total = total(rows, s.get); });
-  var label = seri[0].m.labels, awal = Math.max(0, label.length - 12);
-  label = label.slice(awal);
-
-  var angka = seri.map(function(s, j){
-    var v = s.m.vals, kini = v[v.length - 1] || 0, lalu = v[v.length - 2] || 0;
-    var utama = ['<span id="tigaQty">' + num(s.total) + '</span> <small>' + sat() + '</small>',
-      '<span id="tigaTon">' + num(s.total / 1000, 3) + ' <small>ton</small></span>',
-      '<span id="tigaRp">' + rupiah(s.total) + '</span>'][j];
-    return '<div class="eks__angka" style="--c:' + s.c + '"><span>' + s.n + '</span><b>' + utama + '</b><em>' + esc(label[label.length - 1] || '') + ': ' + s.fmt(kini)
-      + (s.sat ? ' ' + s.sat : '') + '</em>' + (lalu ? pillDelta(kini, lalu) : '') + '</div>';
-  }).join('');
-
-  var wadah = document.getElementById('content').clientWidth || window.innerWidth;
-  var W = Math.max(300, Math.min(1200, wadah - 40)), tinggi = hanyaKartu ? 78 : 84, H = tinggi * 3 + 28;
-  var kolom = (W - 8) / (label.length || 1), lebar = Math.min(48, kolom * 0.62);
-  var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="group" aria-label="Jumlah, tonase, dan nilai per bulan">';
-  seri.forEach(function(s, j){
-    var atas = j * tinggi, dasar = atas + tinggi - 8, v = s.m.vals.slice(awal), maks = Math.max.apply(null, v.concat([0]));
-    svg += '<text x="4" y="' + (atas + 16) + '" font-weight="700" fill="' + s.c + '">' + s.n + (s.sat ? ' (' + s.sat + ')' : ' (Rp)') + '</text>'
-      + '<line x1="4" x2="' + (W - 4) + '" y1="' + dasar + '" y2="' + dasar + '" stroke="#d9dfdd"/>';
-    if (!maks) { svg += '<text x="' + (W / 2) + '" y="' + (atas + 62) + '" text-anchor="middle" fill="#5c6b68">Belum ada data '
-      + (j === 2 ? 'harga' : j === 1 ? 'berat' : 'jumlah') + '</text>'; return; }
-    v.forEach(function(x, i){
-      var h = x ? Math.max(2, x / maks * (tinggi - 48)) : 0, cx = 4 + kolom * i + kolom / 2;
-      svg += '<rect x="' + (cx - lebar / 2) + '" y="' + (dasar - h) + '" width="' + lebar + '" height="' + h + '" rx="3" fill="' + s.c
-        + '"' + (i < v.length - 1 ? ' opacity=".62"' : '') + '><title>' + esc(label[i]) + ': ' + s.fmt(x) + (s.sat ? ' ' + s.sat : '') + '</title></rect>';
-      if (x && (kolom > 66 || i === v.length - 1)) svg += '<text x="' + Math.min(cx, W - 30) + '" y="' + (dasar - h - 6) + '" text-anchor="middle" fill="#15211f">'
-        + (j === 2 ? s.fmt(x).replace('Rp ', '') : s.fmt(x)) + '</text>';
-    });
-  });
-  var lompati = Math.ceil(64 / kolom);
-  label.forEach(function(l, i){
-    if ((label.length - 1 - i) % lompati === 0) svg += '<text x="' + Math.min(4 + kolom * i + kolom / 2, W - 28) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#44524f">' + esc(l) + '</text>';
-  });
-
-  var kartuAngka = '<div class="card eks"><div class="eks__kepala">' + angka + '</div>' + svg + '</svg></div>';
-  if (hanyaKartu) return kartuAngka;
-  return kartuAngka
-    + peringkat('10 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 10)
-    + '<div class="grid grid--2">'
-    +   peringkat('Per Plant', 'Plant', rows, function(r){ return r.plant; }, 50)
-    +   peringkat('Per Defect', 'Defect', rows, kunciDefect, 10)
-    + '</div>';
-}
 /* Tabel peringkat: jumlah, tonase, dan nilai berdampingan. */
 function peringkat(judul, kepala, rows, kunci, maksBaris){
   var daftar = rekapKunci(rows, kunci).sort(function(a, b){ return b.rp - a.rp || b.q - a.q; }).slice(0, maksBaris);
@@ -1899,6 +1856,7 @@ function dashboardQA(rows){
   var perBln = bulanan.labels.map(function(l, i){ return { label:l, cari:l, v:bulanan.vals[i] || 0 }; }).slice(-12);
   var perThn = Object.keys(tahun).sort().map(function(y){ return { label:y, cari:y, v:tahun[y] }; });
   return '<div class="card"><p style="margin:0">Reject asal Produksi: <b style="font-size:28px">' + num(total(rows, function(r){ return r.qty; })) + '</b> ' + sat() + '</p></div>'
+    + kartuArea(rows)
     + '<div class="grid grid--2">'
     +   peringkat('Warna Coretan', 'Coretan', rows, function(r){ return r.warna; }, 10)
     +   peringkat('Top 10 Item', 'Item', rows, function(r){ return r.item; }, 10)
@@ -1908,30 +1866,62 @@ function dashboardQA(rows){
     + grafikTrenQA('Tren per Tahun', perThn);
 }
 
-/* ---- Dashboard Manager: ringkasan satu alur; analisa rinci dibuka bila perlu ---- */
-var LENGKAP = false;
-function dashboardManager(rows){
-  function sorot(judul, kunci){
-    var semua = total(rows, function(r){ return r.qty; });
-    var x = rekapKunci(rows, kunci).sort(function(a, b){ return b.q - a.q; })[0];
-    if (!x) return '';
-    return '<div class="card mgr__sorot"><span>' + judul + '</span><b>' + esc(x.k) + '</b><em>' + num(x.q) + ' ' + sat()
-      + (semua ? ', ' + num(x.q / semua * 100, 1) + '% dari total' : '') + '</em></div>';
-  }
-  return eksekutif(rows, true)
-    + '<div class="mgr__tiga">'
-    +   sorot('Item terbanyak', function(r){ return r.item; })
-    +   sorot('Defect terbanyak', kunciDefect)
-    +   sorot('Plant tertinggi', function(r){ return r.plant; })
-    + '</div>'
-    + '<div class="grid grid--2">'
-    +   peringkat('5 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 5)
-    +   peringkat('5 Defect Utama', 'Defect', rows, kunciDefect, 5)
-    +   peringkat('Per Plant', 'Plant', rows, function(r){ return r.plant; }, 20)
-    +   peringkat('Asal Reject', 'Asal', rows, function(r){ return r.asal; }, 8)
-    + '</div>';
+/* ---- Reject per lokasi: huruf depan rak = area ---- */
+function perArea(rows){
+  var banyak = PLANT === 'semua' && daftarPlant().length > 1, p = {};
+  rows.forEach(function(r){
+    if (!r.area) return;
+    var k = r.plant + '|' + r.area;
+    var a = p[k] || (p[k] = { plant:r.plant, area:r.area, nama:'Area ' + r.area + (banyak ? ' \u00b7 ' + r.plant.replace(/^Plant /, '') : ''), q:0, kg:0, rp:0, rows:[] });
+    a.q += +r.qty || 0; a.kg += +r.kg || 0; a.rp += +r.rp || 0; a.rows.push(r);
+  });
+  return Object.keys(p).map(function(k){ return p[k]; }).sort(function(a, b){ return b.q - a.q; });
 }
-
+function pilihArea(nm){
+  if (FILTER.area && FILTER.area[nm]) delete FILTER.area; else { FILTER.area = {}; FILTER.area[nm] = 1; }
+  buatFilter(); render();
+}
+function kartuArea(rows){
+  if (PRODUK === 'Fitting') return '';
+  var daftar = perArea(rows), semua = total(rows, function(r){ return r.qty; });
+  var ada = total(daftar, function(a){ return a.q; }), maks = daftar.length ? daftar[0].q : 1;
+  if (!daftar.length) return kartu('Reject per Lokasi', '', '<p class="area__info">Belum ada temuan dengan Asal rak. Isi Asal rak di form supaya area terbaca.</p>', '');
+  var plants = {};
+  daftar.forEach(function(a){ (plants[a.plant] = plants[a.plant] || []).push(a); });
+  var nama = Object.keys(plants).sort();
+  var isi = nama.map(function(pl){
+    return '<div class="area__plant">' + (nama.length > 1 ? '<h4>' + esc(pl) + '</h4>' : '') + '<div class="area__grid">'
+      + plants[pl].sort(function(a, b){ return a.area < b.area ? -1 : 1; }).map(function(a){
+        var kuat = a.q / maks, d = rekapKunci(a.rows, kunciDefect)[0], rk = rekapKunci(a.rows, function(r){ return r.rak; })[0];
+        var dipilih = !!(FILTER.area && FILTER.area[a.area]);
+        return '<button type="button" class="area' + (kuat > .55 ? ' area--gelap' : '') + '" aria-pressed="' + dipilih + '" title="Saring area ' + esc(a.area) + '" onclick="pilihArea(&quot;' + escJS(a.area) + '&quot;)" style="--k:' + (kuat > .55 ? 72 + (kuat - .55) / .45 * 28 : 10 + kuat * 45).toFixed(0) + '%">'
+          + '<b>' + esc(a.area) + '</b><span><strong>' + num(a.q) + ' ' + sat() + '</strong> ' + num(persen(a.q, ada), 1) + '%</span>'
+          + '<em>' + esc(d ? d.k : '') + '</em><em>' + rupiahRingkas(a.rp) + ' \u00b7 ' + esc(String(rk.k).replace(/^(CONTOH )?(Rak )?/i, '')) + '</em></button>';
+      }).join('') + '</div></div>';
+  }).join('');
+  return kartu('Reject per Lokasi', 'Area diambil dari huruf depan rak. Ketuk area untuk menyaring.', isi
+    + (semua > ada ? '<p class="area__info">' + num(semua - ada) + ' ' + sat() + ' tanpa lokasi rak (mis. Antar Site) tidak masuk peta.</p>' : ''), '');
+}
+/* ---- Tampilan utama: isi mode TV, disusun mengalir untuk HP dan desktop ---- */
+function dashboardUtama(rows, years, banyakTahun){
+  return '<div class="utama">' + blokKPI(rows, banyakTahun)
+    + kartuArea(rows)
+    + blokSorotan(rows, banyakTahun)
+    + '<div class="grid grid--2">'
+    +   kartu('Tren per Bulan', '', grafikTrenBulanan(rows), legenda([{ c:'#213a37', n:M().nama }, { c:'#A9762A', n:'Nilai (Rp)' }]))
+    +   kartu('Jenis Defect Terbanyak', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]))
+    + '</div><div class="grid grid--3">'
+    +   (PLANT === 'semua' && daftarPlant().length > 1 ? kartu('Perbandingan Plant', '', daftarBatang(kelompok(rows, 'plant', M().get)), '') : kartu('Kategori Reject', '', daftarBatang(kelompok(rows, 'kat', M().get).slice(0, 6)), ''))
+    +   kartu('Asal Reject', '', donat(rows, 'asal'), '')
+    +   (banyakTahun ? kartu('Perbandingan Tahun', '', grafikKelompok(BLN.slice(1), years.map(function(y, i){
+          return { nama:String(y), warna:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], data:BLN.slice(1).map(function(_, b){ return total(rows.filter(function(r){ return r.thn === y && r.bln === b + 1; }), M().get); }) };
+        })), legenda(years.map(function(y, i){ return { c:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], n:String(y) }; }))) : kartuAsal(rows))
+    + '</div><div class="grid grid--2">'
+    +   peringkat('10 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 10)
+    +   peringkat('Per Defect', 'Defect', rows, kunciDefect, 10)
+    + '</div></div>';
+}
+var LENGKAP = location.hash !== '#app';   // di aplikasi tabel rinci dibuka lewat tombol
 function render(){
   var rows = terpilih(), years = RAW.years || [], banyakTahun = years.length > 1;
 
@@ -1958,22 +1948,18 @@ function render(){
     return;
   }
 
-  var manajer = window.name === '@manager';
-  document.body.classList.toggle('manajer', manajer && !LENGKAP);
-  var tukar = manajer ? '<button type="button" class="btn mgr__tukar" onclick="LENGKAP=!LENGKAP;buatFilter();render();scrollTo(0,0)">'
-    + (LENGKAP ? 'Kembali ke ringkasan' : 'Lihat analisa lengkap') + '</button>' : '';
-  if (manajer && !LENGKAP && !SATU_LAYAR) {
-    daftarLompat([]);
-    document.getElementById('content').innerHTML = dashboardManager(rows) + tukar;
-    return;
-  }
-
   if (SATU_LAYAR) {
     document.getElementById('content').innerHTML = layarPenuh(rows, years, banyakTahun);
     return;
   }
 
-  if (tukar) setTimeout(function(){ document.getElementById('content').insertAdjacentHTML('afterbegin', tukar); });
+  var tukar = location.hash === '#app' ? '<button type="button" class="btn mgr__tukar" aria-expanded="' + LENGKAP + '" onclick="LENGKAP=!LENGKAP;render()">'
+    + (LENGKAP ? 'Tutup tabel rinci' : 'Lihat tabel rinci') + '</button>' : '';
+  if (!LENGKAP) {
+    daftarLompat([]);
+    document.getElementById('content').innerHTML = dashboardUtama(rows, years, banyakTahun) + tukar;
+    return;
+  }
   var adaPlant = daftarPlant().length > 1 && PLANT === 'semua';
   var lompat = [['ringkasan', 'Ringkasan']];
   if (adaPlant) lompat.push(['plant', 'Plant']);
@@ -1987,11 +1973,7 @@ function render(){
   var html = '<div>'
     /* ---- ringkasan ---- */
     + bagian('ringkasan', 'Ringkasan ' + (PRODUK || '') + ' (' + sat1 + ')')
-    + eksekutif(rows)
-    + kartu('Jenis Defect Terbanyak', '',
-              grafikPareto(kelompokDefect(rows, M().get).slice(0, 10)),
-              legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]))
-    + blokSorotan(rows, banyakTahun)
+    + dashboardUtama(rows, years, banyakTahun) + tukar
 
     /* ---- perbandingan plant ---- */
     + (adaPlant ? bagian('plant', 'Perbandingan Plant') : '')
@@ -2278,8 +2260,7 @@ function catatanKualitas(){
     return;
   }
   if (RAW.aplikasi) {
-    box.innerHTML = '<div class="alert alert--info">Dari temuan di aplikasi ini. Yang ditolak tidak '
-      + 'dihitung; status <b>CEK</b> berarti belum tervalidasi.</div>';
+    box.innerHTML = '';
     return;
   }
   if (RAW.demo) {
@@ -2379,12 +2360,12 @@ function blokKPI(rows, banyakTahun){
   var bulanTerakhir = mq.labels.length ? mq.labels[mq.labels.length - 1] : '—';
 
   var html = '<div class="kpis">'
-    + kartuKPI('&#9636;', '#314745', 'Total Reject ' + (PRODUK || ''), num(q), ' ' + sat(),
+    + kartuKPI('&#9636;', '#314745', 'Total Reject ' + (PRODUK || ''), '<span id="tigaQty">' + num(q) + '</span>', ' ' + sat(),
         num(rows.length) + ' kejadian · ' + bulanTerakhir, mq.vals, pillDelta(akhir(mq.vals), sebelum(mq.vals)))
-    + kartuKPI('&#9670;', '#A9762A', 'Total Berat', num(kg, 1), ' kg',
+    + kartuKPI('&#9670;', '#A9762A', 'Tonase', '<span id="tigaTon">' + num(kg / 1000, 3) + ' ton</span>', '',
         'Rata-rata ' + num(kg / (rows.length || 1), 1) + ' kg/kejadian', mk.vals,
         pillDelta(akhir(mk.vals), sebelum(mk.vals)))
-    + kartuKPI('Rp', '#4F6F52', 'Nilai Kerugian', rupiahRingkas(rp), '',
+    + kartuKPI('Rp', '#4F6F52', 'Nilai Kerugian', '<span id="tigaRp">' + (SATU_LAYAR ? rupiahRingkas(rp) : rupiah(rp)) + '</span>', '',
         (q ? rupiah(rp / q) : 'Rp 0') + ' per ' + sat(), mr.vals, pillDelta(akhir(mr.vals), sebelum(mr.vals)))
     + kartuKPI('&#9201;', '#5B6470', 'Rata-rata Harian', num(q / nHari, 1), ' ' + sat(),
         nHari + ' hari ada temuan', null,
@@ -2446,10 +2427,10 @@ function blokSorotan(rows, banyakTahun){
       + num(persen(gd[0].v, q), 1) + '%). Tiga defect teratas menutup <b>'
       + num(persen(tiga, q), 1) + '%</b> dari seluruh reject.']);
   }
-  var ga = kelompok(rows, 'area', function(r){ return r.qty; });
+  var ga = kelompok(rows.filter(function(r){ return r.area; }), 'area', function(r){ return r.qty; });
   var gk = kelompok(rows, 'kat',  function(r){ return r.qty; });
-  if (ga.length && gk.length && ga[0].k !== '(kosong)') {
-    poin.push(['#A9762A', 'Paling banyak ditemukan di area <b>' + esc(ga[0].k) + '</b> ('
+  if (ga.length && gk.length) {
+    poin.push(['#A9762A', 'Lokasi terbanyak <b>Area ' + esc(ga[0].k) + '</b> ('
       + num(persen(ga[0].v, q), 1) + '%), didominasi kategori <b>' + esc(gk[0].k) + '</b>.']);
   }
   var gi = kelompok(rows, 'item', function(r){ return r.rp; });
@@ -2695,7 +2676,7 @@ function isiTabel(){
     h += '<th class="' + (angka ? 'is-num' : '') + '" onclick="urutkan(&quot;' + c[0] + '&quot;)">'
       +  (c[0] === 'qty' ? (sat() === 'BX' ? 'BX' : 'Btg') : c[1]) + (SORT.key === c[0] ? (SORT.dir === -1 ? ' &#8595;' : ' &#8593;') : '') + '</th>';
   });
-  h += '<th>Status</th></tr></thead><tbody>';
+  h += '</tr></thead><tbody>';
   tampil.forEach(function(r){
     h += '<tr>'
       +  '<td>' + esc(tanggalID(r.tgl)) + '</td><td>' + esc(r.plant) + '</td>'
@@ -2704,9 +2685,7 @@ function isiTabel(){
       +  '<td>' + esc(r.asal) + '</td><td>' + esc(r.kat) + '</td><td>' + esc(r.defect) + '</td>'
       +  (fitting ? '' : '<td>' + esc(r.warna) + '</td>') + '<td>' + esc(r.item) + '</td><td>' + esc(r.pic) + '</td>'
       +  '<td class="is-num">' + num(r.qty) + '</td><td class="is-num">' + num(r.kg, 1) + '</td>'
-      +  '<td class="is-num">' + rupiah(r.rp) + '</td>'
-      +  '<td><span class="badge badge--' + (r.valid ? 'ok' : 'warn') + '">'
-      +    (r.valid ? 'OK' : 'CEK') + '</span></td></tr>';
+      +  '<td class="is-num">' + rupiah(r.rp) + '</td></tr>';
   });
   h += '</tbody></table>';
   if (rows.length > 300) {
@@ -2720,13 +2699,13 @@ function exportCSV(){
   var rows = terpilih();
   var judul = ['Tanggal','Plant','Asal Plant','No. SJ','Hari di Jalan','Tahun','Bulan','Week','Area','Asal Reject','Kategori Reject','Jenis Defect',
                'Warna Coretan','PIC','Nama Item','Artikel','Group','Kelas','Jumlah (' + sat() + ')',
-               'Berat (kg)','Nilai (Rp)','Status'];
+               'Berat (kg)','Nilai (Rp)'];
   var baris = [judul.join(';')];
   rows.forEach(function(r){
     baris.push([r.tgl, r.plant, r.pAsal === '(kosong)' ? '' : (r.pAsal || ''), r.sj || '',
                 (r.hari === null || r.hari === undefined) ? '' : r.hari,
                 r.thn, BULAN[r.bln] || '', r.week, r.area, r.asal, r.kat, r.defect, r.warna,
-                r.pic, r.item, r.art, r.grup, r.kelas, r.qty, r.kg, r.rp, r.valid ? 'OK' : 'CEK']
+                r.pic, r.item, r.art, r.grup, r.kelas, r.qty, r.kg, r.rp]
       .map(function(x){
         var s = String(x === null || x === undefined ? '' : x);
         // teks yang diawali = + - @ akan dijalankan Excel sebagai rumus
@@ -2874,16 +2853,10 @@ body:not(.satu-layar) svg text{font-size:14px}
 #rinci p{font-size:15px}#rinci header div{font-size:15px}
 /* panel eksekutif */
 .eks{padding:20px}.eks svg{display:block;margin-top:14px}
-.eks__kepala{display:grid;grid-template-columns:repeat(3,1fr);gap:12px}
-.eks__angka{border-top:3px solid var(--c);padding-top:10px;min-width:0}
-.eks__angka>span,.eks__angka>em{display:block;font-size:15px;font-style:normal;color:#44524f}
-.eks__angka b{display:block;margin:2px 0;font-size:clamp(20px,4.2vw,36px);letter-spacing:-.02em;line-height:1.15;overflow-wrap:anywhere}
-.eks__angka b small{font-size:.5em;font-weight:600;color:#44524f}
 .eks__gulir{overflow-x:auto}.eks__tabel{width:100%;border-collapse:collapse}
 .eks__tabel th,.eks__tabel td{padding:9px 8px;border-bottom:1px solid #e7ebea;text-align:right;white-space:nowrap}
 .eks__tabel :is(th,td):first-child{text-align:left;white-space:normal;width:100%}
 .eks__tabel td i{display:block;height:4px;margin-top:4px;border-radius:2px;background:#a9762a}
-@media(max-width:560px){.eks{padding:14px}.eks__angka>span,.eks__angka>em{font-size:14px}.eks__kepala{grid-template-columns:1fr 1fr;gap:10px}.eks__angka:last-child{grid-column:1/-1}.eks__angka b{font-size:28px}}
 </style>
 <style>
 /* Di dalam aplikasi sudah ada header: tidak perlu judul, info, dan menu loncat lagi */
@@ -2899,19 +2872,7 @@ if (location.hash === '#app') {
 }
 </script>
 <style>
-/* Manager: ringkas, lapang, mudah dipindai */
-body.manajer .toolbar{position:static}
-body.manajer .alert{display:none}
-body.manajer #content{display:flex;flex-direction:column;gap:16px;max-width:1200px;margin:0 auto}
-body.manajer #content>*,body.manajer .grid>.card{margin:0}
-body.manajer .grid--2{gap:16px;align-items:start}
-.mgr__tiga{display:grid;grid-template-columns:repeat(3,1fr);gap:16px}
-.mgr__sorot{margin:0;padding:16px 18px;min-width:0}
-.mgr__sorot span{display:block;font-size:13px;color:#44524f}
-.mgr__sorot b{display:block;margin:6px 0 4px;font-size:18px;line-height:1.3;overflow-wrap:anywhere}
-.mgr__sorot em{font-style:normal;font-size:14px;color:#44524f}
 .mgr__tukar{align-self:center;min-height:48px;padding:0 24px;font-weight:600;margin:0 0 12px}
-@media(max-width:760px){.mgr__tiga{grid-template-columns:1fr;gap:8px}body.manajer #content{gap:12px}}
 </style>
 <style>
 /* ===== Compact (mode TV tidak diubah) ===== */
@@ -2923,17 +2884,7 @@ body:not(.satu-layar) .card__title{font-size:14.5px}
 body:not(.satu-layar) :is(th,td){padding-top:5px;padding-bottom:5px}
 body:not(.satu-layar) .insight li{padding:5px 0;font-size:13.5px}
 body:not(.satu-layar) .alert{margin:8px 0;padding:6px 12px;font-size:12.5px;line-height:1.45}
-body:not(.satu-layar) .eks__kepala{gap:8px 14px;margin-bottom:6px}
-body:not(.satu-layar) .eks__angka{padding-top:6px}
-body:not(.satu-layar) .eks__angka b{margin:0;font-size:22px;line-height:1.25}
-body:not(.satu-layar) .eks__angka :is(span,em){font-size:12.5px}
-body:not(.satu-layar) .eks__angka b span{font-size:inherit}
 body:not(.satu-layar) .grid,body:not(.satu-layar) .grid--2{gap:10px}
-body.manajer:not(.satu-layar) #content{gap:10px}
-body:not(.satu-layar) .mgr__tiga{gap:8px}
-body:not(.satu-layar) .mgr__sorot{padding:10px 12px}
-body:not(.satu-layar) .mgr__sorot b{margin:2px 0;font-size:15px}
-body:not(.satu-layar) .mgr__sorot em{font-size:12.5px}
 body:not(.satu-layar) .mgr__tukar{min-height:44px;margin-bottom:8px}
 @media screen and (min-width:721px){
   body:not(.satu-layar) .main{padding-top:8px}
@@ -2949,14 +2900,43 @@ body:not(.satu-layar) .mgr__tukar{min-height:44px;margin-bottom:8px}
   body:not(.satu-layar) .bagian{padding:10px 12px 6px;margin:0}
   body:not(.satu-layar) .bagian h2{font-size:15px}
   body:not(.satu-layar) :is(.card,.insight){padding:10px 12px;margin-bottom:6px}
-  body:not(.satu-layar) .eks__kepala{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px}
-  body:not(.satu-layar) .eks__angka{grid-column:auto;min-width:0}
-  body:not(.satu-layar) .eks__angka b{font-size:clamp(14px,4.3vw,18px);white-space:nowrap}
-  body:not(.satu-layar) .eks__angka b small{font-size:11px}
-  body:not(.satu-layar) .eks__angka :is(span,em){font-size:12px}
-  body:not(.satu-layar) .eks__angka b span{font-size:inherit}
   body:not(.satu-layar) .hero{padding:8px 12px}
-  body:not(.satu-layar) .mgr__tiga{gap:6px}
+}
+/* ===== Tampilan utama dan peta area ===== */
+body:not(.satu-layar) .utama{display:grid;grid-template-columns:minmax(0,1fr);gap:8px}
+body:not(.satu-layar) .utama>*,body:not(.satu-layar) .utama .grid>.card{margin:0}
+body:not(.satu-layar) .utama .grid{gap:8px;align-items:stretch}
+body:not(.satu-layar) .utama .kpis>.kpi,body:not(.satu-layar) .utama .kpis>.kpi:first-child{padding:10px 14px}
+body:not(.satu-layar) .utama .kpi__value,body:not(.satu-layar) .utama .kpis>.kpi:first-child .kpi__value{margin-top:2px;font-size:22px;line-height:1.2;white-space:nowrap}
+body:not(.satu-layar) .utama .kpi__foot{margin-top:2px;gap:2px}body:not(.satu-layar) .utama :is(.kpi__label,.kpi__note,.delta){font-size:12px}
+body:not(.satu-layar) .utama .kpi__spark{height:22px;padding-top:4px;margin-top:auto}
+body:not(.satu-layar) .utama .card__head{margin-bottom:6px}body:not(.satu-layar) .utama .card__cap{font-size:12px}
+body:not(.satu-layar) .utama .insight ul{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:0 20px}
+body:not(.satu-layar) .utama .insight li{font-size:13px;line-height:1.45}
+body:not(.satu-layar) .utama svg text{font-size:12.5px}
+body:not(.satu-layar) .utama .donut{gap:12px}
+.area__plant+.area__plant{margin-top:8px}.area__plant h4{margin:0 0 4px;font-size:12.5px;font-weight:600;color:var(--muted)}
+.area__grid{display:grid;grid-template-columns:repeat(auto-fit,minmax(168px,1fr));gap:6px}
+.area{display:grid;grid-template-columns:auto minmax(0,1fr);gap:0 10px;align-items:center;width:100%;min-height:0;padding:7px 10px;border:1px solid transparent;border-radius:10px;background:color-mix(in srgb,#213a37 var(--k),#eef3f1);color:#15211f;font:inherit;text-align:left;cursor:pointer}
+.area b{grid-row:1/4;min-width:26px;font-size:26px;line-height:1;text-align:center}
+.area span,.area em{min-width:0;overflow:hidden;text-overflow:ellipsis;white-space:nowrap;font-size:12px;line-height:1.35;font-style:normal}.area strong{font-size:13.5px}
+.area--gelap{color:#fff}.area[aria-pressed=true]{outline:3px solid #a9762a;outline-offset:1px}
+.area__info{margin:6px 0 0;font-size:12px;color:var(--muted)}
+@media screen and (min-width:721px){
+  body:not(.satu-layar) .utama .grid--3{grid-template-columns:1fr 1fr 1.4fr}
+  body:not(.satu-layar) .utama .kpis{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;margin:0}
+  body:not(.satu-layar) .utama .kpis>.kpi:first-child{grid-column:auto}
+}
+@media screen and (min-width:721px) and (max-width:1250px){body:not(.satu-layar) :is(#ringkasFilter,.toolbar__baris--filter>.toolbar__label){display:none}}
+@media screen and (max-width:720px){
+  body:not(.satu-layar) .utama{gap:6px}body:not(.satu-layar) .utama .grid{gap:6px}
+  body:not(.satu-layar) .utama .kpis{grid-template-columns:1fr 1fr;margin:0}
+  body:not(.satu-layar) .utama .kpis>.kpi,body:not(.satu-layar) .utama .kpis>.kpi:first-child{margin:0;padding:8px 12px}
+  body:not(.satu-layar) .utama .kpis>.kpi:nth-child(5){grid-column:1/-1}
+  body:not(.satu-layar) .utama .kpi__value,body:not(.satu-layar) .utama .kpis>.kpi:first-child .kpi__value{font-size:clamp(15px,4.9vw,20px)}
+  body:not(.satu-layar) .utama .kpi__spark{display:none}
+  body:not(.satu-layar) .utama .insight ul{grid-template-columns:minmax(0,1fr)}
+  .area__grid{grid-template-columns:1fr 1fr}
 }
 </style>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
