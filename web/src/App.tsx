@@ -5,6 +5,7 @@ import { dalamBagian, kelola, TEKNISI, users, type Role, type User } from './dom
 import { api, importLocal, login, logout, ONLINE_MODE, sync, type Session } from './sync';
 import Input from './pages/Input';
 import { useUpdate } from './update';
+import { useHp } from './layar';
 
 const Data = lazy(() => import('./pages/Data'));
 const QA = lazy(() => import('./pages/QA'));
@@ -18,6 +19,7 @@ const TABS = [
   ['Setting', 'Setting plant', 'M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6'],
   ['Dashboard', 'Dashboard', 'M4 20V11M12 20V4M20 20v-7'],
 ];
+const ORANG = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5';
 
 export default function App() {
   const qc = useQueryClient();
@@ -38,6 +40,8 @@ export default function App() {
   const [toast, setToast] = useState('');
   const [gantiSandi, setGantiSandi] = useState(false);
   const update = useUpdate();
+  const hp = useHp();
+  const [akun, setAkun] = useState(false); // lembar akun di HP
   const dibuka = useRef(new Set<string>()); // halaman yang pernah dibuka, per user
   const posisi = useRef<Record<number, number>>({});
   useEffect(() => { if (!toast) return; const t = setTimeout(() => setToast(''), 3500); return () => clearTimeout(t); }, [toast]);
@@ -61,28 +65,30 @@ export default function App() {
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
   const pending = status.data?.length ?? 0;
   const ditolak = status.data?.find(Boolean);
+  // HP: Input menjadi tombol utama di tengah dock
+  const urutan = hp && boleh.includes(0) ? [1, 0] : [0, 1, 2, 3].filter(i => boleh.includes(i));
+  const konteks = user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`;
+  const kontrolAkun = session ? (
+    <>
+      <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => { setGantiSandi(!gantiSandi); setAkun(false); if (hp) scrollTo(0, 0); }}>{hp ? 'Ganti kata sandi' : 'Sandi'}</button>
+      <button id="akun" onClick={async () => { await logout(); setTab(null); setGantiSandi(false); setAkun(false); qc.invalidateQueries(); }}>Keluar{hp ? '' : ` (${user.nama})`}</button>
+    </>
+  ) : (
+    <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); setAkun(false); qc.invalidateQueries({ queryKey: ['user'] }); }}>
+      {[...new Set(list.map(u => u.plant))].map(p => (
+        <optgroup key={p} label={p}>{list.filter(u => u.plant === p).map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran}{u.bagian?.length ? ', ' + u.bagian.join(' + ') : ''})</option>)}</optgroup>
+      ))}
+    </select>
+  );
 
   return (
     <>
       <header>
         <div className="ttl">
           <h1>{TABS[aktif][1]}</h1>
-          <small id="ctx">{user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`}</small>
+          <small id="ctx">{konteks}</small>
         </div>
-        <div className="who">
-          {session ? (
-            <>
-              <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => setGantiSandi(!gantiSandi)}>Sandi</button>
-              <button id="akun" onClick={async () => { await logout(); setTab(null); setGantiSandi(false); qc.invalidateQueries(); }}>Keluar ({user.nama})</button>
-            </>
-          ) : (
-            <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); qc.invalidateQueries({ queryKey: ['user'] }); }}>
-              {[...new Set(list.map(u => u.plant))].map(p => (
-                <optgroup key={p} label={p}>{list.filter(u => u.plant === p).map(u => <option key={u.nama} value={u.nama}>{u.nama} ({u.peran}{u.bagian?.length ? ', ' + u.bagian.join(' + ') : ''})</option>)}</optgroup>
-              ))}
-            </select>
-          )}
-        </div>
+        {!hp && <div className="who">{kontrolAkun}</div>}
       </header>
       <main>
         {session && (pending > 0 || status.isError) && (
@@ -112,13 +118,29 @@ export default function App() {
           </div>
         ))}
       </main>
-      <nav aria-label="Menu utama" hidden={boleh.length < 2}>
-        {TABS.map((t, i) => boleh.includes(i) && (
-          <button key={t[0]} type="button" className={aktif === i ? 'on' : ''} onClick={() => go(i)}>
-            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={t[2]} /></svg><span>{t[0]}</span>
+      <nav aria-label="Menu utama" hidden={!hp && boleh.length < 2}>
+        {urutan.map(i => (
+          <button key={TABS[i][0]} type="button" aria-current={aktif === i ? 'page' : undefined} className={(aktif === i ? 'on' : '') + (hp && i === 0 ? ' utama' : '')} onClick={() => go(i)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TABS[i][2]} /></svg><span>{TABS[i][0]}</span>
           </button>
         ))}
+        {hp && (
+          <button type="button" aria-haspopup="dialog" onClick={() => setAkun(true)}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ORANG} /></svg><span>Akun</span>
+          </button>
+        )}
       </nav>
+      {hp && akun && (
+        <dialog className="akun" aria-label="Akun" ref={d => { if (d && !d.open) d.showModal(); }} onClose={() => setAkun(false)} onClick={e => { if (e.target === e.currentTarget) e.currentTarget.close(); }}>
+          <div className="lembarakun">
+            <div className="profil"><i aria-hidden="true">{user.nama.trim().charAt(0).toUpperCase()}</i><div><b>{user.nama}</b><small>{konteks}</small></div></div>
+            {session && <p>{ditolak ? `Server menolak: ${ditolak}` : pending ? `${pending} perubahan menunggu dikirim.` : status.isError ? 'Belum tersambung ke server.' : 'Semua data sudah terkirim.'}</p>}
+            {!session && <span className="lb">Masuk sebagai</span>}
+            {kontrolAkun}
+            <button type="button" className="tutup" onClick={() => setAkun(false)}>Tutup</button>
+          </div>
+        </dialog>
+      )}
       {update && <button type="button" className="update" onClick={update}>Versi baru tersedia. <b>Perbarui</b></button>}
       {toast && <div id="toast" role="status">{toast}</div>}
     </>

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: **Desain ulang tampilan HP**: navigasi melayang dengan tombol Input di tengah, menu Akun, temuan tampil sebagai kartu (tabel tetap bisa dipilih), status sebagai chip, saringan dilipat, rincian menampilkan ringkasan dan foto lebih dulu. Tampilan desktop tetap.
+
 - 2026-12-27: Perbaikan: data lama yang diunggah tidak lagi saling menimpa di Google Sheet (ID_Temuan sekarang unik); baris itu dikirim ulang otomatis. Server menolak qty yang bukan bilangan bulat positif saat edit. Perubahan `schema.sql` kini terpasang otomatis di Vercel.
 
 - 2026-12-27: Server menyerah setelah 8 detik bila database tidak menjawab, jadi login menampilkan penyebabnya (tidak menggantung).

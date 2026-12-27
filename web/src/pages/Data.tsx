@@ -1,8 +1,10 @@
 import Aksi from './Aksi';
+import Kartu from './Kartu';
+import { useHp } from '../layar';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { unduhExcel } from '../excel';
-import { kelola, barisSheet, fmt, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
+import { kelola, barisSheet, fmt, produk, SHEET, STATUS, toCsv, uom, type Status, type User } from '../domain';
 import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, type Saring } from '../kolom';
 import Tabel, { type Urut } from './Tabel';
 import { api, enqueue, ONLINE_MODE, importLocal } from '../sync';
@@ -57,6 +59,10 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
     setTampakId(rapi);
     try { localStorage.setItem('kolomTampak', JSON.stringify(rapi)); } catch { /* tidak diingat */ }
   };
+  const hp = useHp();
+  const [bentuk, setBentuk] = useState(() => { try { return localStorage.getItem('bentukData') || 'kartu'; } catch { return 'kartu'; } });
+  const gantiBentuk = (v: string) => { setBentuk(v); try { localStorage.setItem('bentukData', v); } catch { /* tidak diingat */ } };
+  const [panel, setPanel] = useState(false); // saringan di HP
   const [csv, setCsv] = useState(false);
   const [cm, setCm] = useState('');
   const [rm, setRm] = useState('');
@@ -83,6 +89,9 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const pindah = (ke: number) => { setHal(ke); document.getElementById('list')?.scrollIntoView({ block: 'start' }); };
   const csvText = useMemo(() => (csv ? toCsv(list) : ''), [csv, list]);
   const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || !!jenisProduk || !!Object.keys(saring).length;
+  const jumlahSaring = +!!periode + +!!plant + +!!jenisProduk + Object.keys(saring).length;
+  const kartu = hp && bentuk === 'kartu';
+  const statusAda = ['Semua', ...STATUS.filter(s => s !== 'Dihapus' && (s !== 'Menunggu SPV' || jumlah[s]))];
   const [buka, setBuka] = useState(''); // uid baris yang rinciannya dibuka
   const terpilih = records.find(r => r.uid === buka);
   const unduh = async (rows: LocalRec[]) => {
@@ -105,19 +114,32 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
     <section id="p1" className={records.length ? undefined : 'kosong'}>
       <p id="sum">{fmt(list.length)} temuan{user.peran === 'SPV' ? ' di ' + user.plant : ''}</p>
       <input id="q" type="search" placeholder="Cari item, Box ID, article number" aria-label="Cari temuan" value={text} onChange={e => setText(e.target.value)} />
-      <div className="saring">
+      {hp && !!records.length && <>
+        <button type="button" className="tombolsaring" aria-expanded={panel} aria-controls="panelsaring" aria-label={`Filter${jumlahSaring ? `, ${jumlahSaring} aktif` : ''}`} onClick={() => setPanel(!panel)}>
+          <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{!!jumlahSaring && <i>{jumlahSaring}</i>}
+        </button>
+        <div className="statuschip" role="group" aria-label="Status temuan">
+          {statusAda.map(n => <button type="button" key={n} aria-pressed={filter === n} onClick={() => { setFilter(n); setHal(0); }}>{n} <span>{fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)}</span></button>)}
+        </div>
+      </>}
+      <div className="saring" id="panelsaring" hidden={hp && !panel}>
         <select aria-label="Status" value={filter} onChange={e => { setFilter(e.target.value); setHal(0); }}>
-          {['Semua', ...STATUS.filter(s => s !== 'Dihapus' && (s !== 'Menunggu SPV' || jumlah[s]))].map(n => <option key={n} value={n}>{n} ({fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)})</option>)}
+          {statusAda.map(n => <option key={n} value={n}>{n} ({fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)})</option>)}
         </select>
         <select aria-label="Periode" value={periode} onChange={e => { setPeriode(+e.target.value); setHal(0); }}>{PERIODE.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
         <select aria-label="Produk" value={jenisProduk} onChange={e => { setProduk(e.target.value); setHal(0); }}><option value="">Pipa dan Fitting</option><option>Pipa</option><option>Fitting</option></select>
         {(semuaPlant.length > 1 || kelola(user) || user.peran === 'Manager') && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}><option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}</select>}
         <button type="button" className="excel" disabled={!list.length} onClick={() => unduh(list)}>Unduh Excel</button>
+        {hp && !!jumlahSaring && <button type="button" onClick={() => { setPeriode(0); setPlant(''); setProduk(''); setSaring({}); setHal(0); }}>Hapus filter</button>}
       </div>
       {xm && <p role="status" className="note">{xm}</p>}
       <div id="list">
-        <Tabel rows={tampil} semua={list} dasar={perStatus} awal={p * ukuran} urut={urut} onUrut={u => { setUrut(u); setHal(0); }} saring={saring} onSaring={v => { setSaring(v); setHal(0); }}
-          pilih={pilih} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} tampak={tampak} onTampak={gantiTampak} />
+        {hp && !!records.length && <div className="bentuk">
+          <span>{fmt(list.length)} temuan</span>
+          <div role="group" aria-label="Bentuk tampilan">{(['kartu', 'tabel'] as const).map(v => <button type="button" key={v} aria-pressed={bentuk === v} onClick={() => gantiBentuk(v)}>{v === 'kartu' ? 'Kartu' : 'Tabel'}</button>)}</div>
+        </div>}
+        {kartu ? <Kartu rows={tampil} pilih={kelola(user) ? pilih : undefined} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} /> : <Tabel rows={tampil} semua={list} dasar={perStatus} awal={p * ukuran} urut={urut} onUrut={u => { setUrut(u); setHal(0); }} saring={saring} onSaring={v => { setSaring(v); setHal(0); }}
+          pilih={pilih} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} tampak={tampak} onTampak={gantiTampak} />}
         {list.length > 25 && (
           <div className="hal" role="navigation" aria-label="Halaman">
             <button disabled={!p} onClick={() => pindah(p - 1)}>Sebelumnya</button>
@@ -145,7 +167,6 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
           </div>
         </div>
       )}
-      {user.peran === 'PIC' && !dipilih.length && <button type="button" className="fab" aria-label="Tambah temuan" onClick={onInput}>+</button>}
       {terpilih && <Rincian key={terpilih.uid} r={terpilih} user={user} onChanged={onChanged} tutup={() => setBuka('')} />}
       <details id="ekspor" onToggle={e => setCsv(e.currentTarget.open)}>
         <summary>Ekspor CSV</summary>
@@ -261,8 +282,9 @@ function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onCha
         </div>
       </>}
       {(user.peran === 'SPV' || kelola(user)) && <Aksi r={r} user={user} onChanged={onChanged} />}
-      <dl>{barisSheet(r).map((v, i) => (v ? <div key={SHEET[i]}><dt>{SHEET[i]}</dt><dd>{v}</dd></div> : null))}</dl>
+      <div className="ringkas"><div><small>Qty</small><b>{fmt(+r.qty)} {uom(r.jenis)}</b></div><div><small>Tanggal</small><b>{new Date(r.tgl + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b></div><div><small>Asal</small><b>{r.asal}</b></div></div>
       <div ref={ref}>{foto ? <img src={foto} alt="Bukti temuan" /> : <p>{r.hasFoto ? 'Foto belum termuat.' : 'Tidak ada foto.'}</p>}</div>
+      <dl>{barisSheet(r).map((v, i) => (v ? <div key={SHEET[i]}><dt>{SHEET[i]}</dt><dd>{v}</dd></div> : null))}</dl>
       {(r.log || []).map((x, i) => <p key={i}>{x}</p>)}
     </dialog>
   );

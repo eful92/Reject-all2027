@@ -52,6 +52,7 @@ with sync_playwright() as p:
 
     def buka(seed=None):
         ctx = b.new_context(viewport={'width': 390, 'height': 800})
+        ctx.add_init_script('if(!localStorage.getItem("bentukData"))localStorage.setItem("bentukData","tabel")')  # alur utama diuji lewat tabel; kartu diuji terpisah
         if seed:
             ctx.add_init_script('if(!localStorage.getItem("rj_data"))localStorage.setItem("rj_data",%s)' % json.dumps(json.dumps(seed)))
         pg = ctx.new_page()
@@ -64,14 +65,19 @@ with sync_playwright() as p:
 
     def masuk(pg, nama, sandi=None):
         if not ONLINE:
+            expect(pg.locator('nav')).to_be_attached()
+            if pg.locator('nav button', has_text='Akun').count():  # HP: lembar akun
+                tab(pg, 'Akun')
             pg.select_option('#akun', nama)
+            expect(pg.locator('dialog.akun')).to_have_count(0)
             return
-        if pg.locator('button#akun').count():
+        if pg.locator('nav').count():
+            tab(pg, 'Akun')
             pg.click('button#akun')
         pg.fill('#nama', nama)
         pg.fill('#password', sandi or 'sandi-uji-123')
         pg.click('.login button')
-        expect(pg.locator('button#akun')).to_be_visible()
+        expect(pg.locator('nav button', has_text='Akun')).to_be_visible()
 
     ctx, pg = buka(seed=[LAMA])
     if ONLINE:
@@ -278,6 +284,7 @@ with sync_playwright() as p:
         # ganti sandi sendiri, lalu masuk dengan sandi baru di HP yang belum pernah dipakai
         c2, p2 = buka()
         masuk(p2, 'SPV Cibitung')
+        tab(p2, 'Akun')
         p2.click('#sandi')
         p2.fill('input[name=lama]', 'sandi-uji-123')
         p2.fill('input[name=baru]', 'sandi-baru-456')
@@ -391,7 +398,7 @@ with sync_playwright() as p:
         for lebar in (390, 1280):
             ctx6, p6 = buka()
             p6.set_viewport_size({'width': lebar, 'height': 900})
-            p6.select_option('#akun', 'Admin')
+            masuk(p6, 'Admin')
             p6.locator('summary', has_text='Data contoh').click()
             p6.get_by_role('button', name='Isi data contoh').click()
             alat = p6.locator('#p1 .lembar .alat span')
@@ -439,7 +446,7 @@ with sync_playwright() as p:
     if not ONLINE:
         # daftar kesiapan: hapus data contoh dan salin item ke semua plant
         ctx7, p7 = buka()
-        p7.select_option('#akun', 'Admin')
+        masuk(p7, 'Admin')
         p7.locator('nav button', has_text='Setting').click()
         siap = p7.locator('.card.siap')
         expect(siap).to_contain_text('Nama PIC')
@@ -458,6 +465,53 @@ with sync_playwright() as p:
         expect(p7.locator('#mf .itemtabel')).to_contain_text('1')
         assert 'ITEM SALIN' in [p7.locator('#mf .itemtabel .tr input').nth(i).input_value() for i in range(p7.locator('#mf .itemtabel .tr input').count())]
         ctx7.close()
+
+    if not ONLINE:
+        # HP: dock, tampilan kartu, chip status, panel saringan, validasi massal dari kartu
+        for lebar in (320, 390):
+            ctx8, p8 = buka()
+            p8.set_viewport_size({'width': lebar, 'height': 700})
+            masuk(p8, 'Nama PIC Cbt')
+            tab(p8, 'Data')
+            p8.locator('summary', has_text='Data contoh').click()
+            p8.get_by_role('button', name='Isi data contoh').click()
+            p8.locator('.bentuk button', has_text='Kartu').click()
+            expect(p8.locator('.kartu li')).to_have_count(50)
+            expect(p8.locator('.lembar')).to_have_count(0)
+            for k in p8.locator('nav button').all():
+                kotak = k.bounding_box()
+                assert kotak['width'] >= 48 and kotak['height'] >= 48, kotak
+            ikon, teks = (p8.locator('nav button.utama').locator(x).bounding_box() for x in ('svg', 'span'))
+            assert ikon['y'] + ikon['height'] <= teks['y'] + 2, 'tombol tengah menutupi labelnya'
+            p8.locator('nav button.utama').click()
+            expect(p8.locator('#p0')).to_be_visible()
+            bar, dock = p8.locator('#p0 .bar').bounding_box(), p8.locator('nav').bounding_box()
+            assert bar['y'] + bar['height'] <= dock['y'], 'bilah simpan menimpa dock'
+            masuk(p8, 'Admin')
+            p8.locator('.statuschip button', has_text='Menunggu Admin').click()
+            expect(p8.locator('.kartu li:not([data-s="Menunggu Admin"])')).to_have_count(0)
+            n = p8.locator('.kartu li').count()
+            p8.locator('.tombolsaring').click()
+            p8.select_option('select[aria-label=Produk]', 'Pipa')
+            expect(p8.locator('.tombolsaring i')).to_have_text('1')
+            assert 0 < p8.locator('.kartu li').count() < n
+            p8.get_by_role('button', name='Hapus filter').click()
+            expect(p8.locator('.kartu li')).to_have_count(n)
+            p8.locator('.tombolsaring').click()
+            for i in (0, 1):
+                p8.locator('.kartu input[type=checkbox]').nth(i).check()
+            p8.locator('.terpilih .ok').click()
+            p8.locator('.terpilih .ok').click()
+            expect(p8.locator('.kartu li')).to_have_count(n - 2)
+            p8.locator('.kartu li>button').first.click()
+            p8.locator('dialog.detail').evaluate('d => Promise.all(d.getAnimations().map(a => a.finished))')
+            kotak = p8.locator('dialog.detail').bounding_box()
+            assert abs(kotak['y'] + kotak['height'] - 700) <= 1, 'rincian tidak menempel di bawah'
+            p8.locator('.detail .hd button').click()
+            assert p8.evaluate('document.documentElement.scrollWidth <= innerWidth')
+            p8.reload()
+            expect(p8.locator('.kartu li').first).to_be_visible()  # pilihan tampilan diingat
+            ctx8.close()
 
     assert not errs, errs
     b.close()

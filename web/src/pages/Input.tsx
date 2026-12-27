@@ -233,9 +233,9 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
           {foto && <img id="prev" src={foto.url} alt="Bukti temuan" />}
           {proses && <p className="note" role="status">Memproses foto…</p>}
           <div className="duo">
-            {([['foto', '📷 Kamera', 'environment', 'Foto bukti'], ['galeri', '🖼️ Galeri', undefined, 'Foto dari galeri']] as const).map(([id, teks, capture, label]) =>
+            {([['foto', 'Kamera', 'environment', 'Foto bukti', 'M4 8h3l2-3h6l2 3h3v11H4zM12 16.5a3.5 3.5 0 1 0 0-7 3.5 3.5 0 0 0 0 7z'], ['galeri', 'Galeri', undefined, 'Foto dari galeri', 'M4 5h16v14H4zM4 16l5-5 4 4 3-3 4 4M15.5 9.5h.01']] as const).map(([id, teks, capture, label, ikon]) =>
               <label key={id} className="cam">
-                <span>{teks}</span>
+                <svg className="ikon" viewBox="0 0 24 24" aria-hidden="true"><path d={ikon} /></svg><span>{teks}</span>
                 <input type="file" id={id} accept="image/*" capture={capture} aria-label={label} onChange={e => { ambilFoto(e.target.files?.[0]); e.target.value = ''; }} />
               </label>)}
           </div>
