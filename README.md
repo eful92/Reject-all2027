@@ -20,6 +20,17 @@ Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), 
 
 Masuk sebagai **Teknisi** → Setting → **Excel & Sheet** → ikuti tiga langkahnya: salin script, pasang di Google Sheet, tempel link. Tombol siapkan membuat tab yang belum ada. Inputan masuk ke tab `Data`; master diambil otomatis dari tab `Jenis_item`, `Master`, `Jenis_defect`, `Kategori_defect`, `Rak`, dan `Coretan`. Login, user, PIN, plant, dan PIC tetap di Supabase.
 
+## Susunan yang dipakai sekarang
+
+| Bagian | Tempat |
+|---|---|
+| Aplikasi (web) | GitHub Pages, branch `gh-pages`, dibangun dengan `VITE_API_URL=https://zuxexuxbmqdpfggmpgum.supabase.co/functions/v1/api` |
+| Server dan database | Supabase project `reject-all`: Edge Function `api` dan Postgres |
+
+Kode servernya sama dengan `server/`. Setelah mengubah `server/`, jalankan `npm run edge`, lalu deploy isi `supabase/functions/api` sebagai fungsi `api` (Verify JWT mati, karena aplikasi memeriksa login sendiri). Tidak ada kata sandi yang perlu diisi. Sandi Admin dibuat lewat tautan sekali pakai `#mulai=<kode>`; hash SHA-256 kodenya disimpan di tabel `config`, kunci `kodeAwal`: `{"sidik": "...", "sampai": <waktu habis, milidetik>}`.
+
+Vercel tetap didukung ([MIGRASI.md](MIGRASI.md)), tetapi tidak dipakai.
+
 ## Login
 
 PIC, SPV, dan SPV QA memilih plant, memilih nama, lalu memasukkan PIN 6 angka. PIN dibuat Admin di Setting → User (bisa sekaligus untuk semua, hasilnya diunduh sebagai Excel). Admin, Manager, dan Teknisi memakai kata sandi. Salah 10 kali: terkunci 15 menit. Daftar nama terlihat oleh siapa pun yang membuka alamat aplikasi.

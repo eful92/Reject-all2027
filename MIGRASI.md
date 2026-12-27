@@ -1,5 +1,7 @@
 # Pindah ke Vercel + Supabase
 
+> Tidak diperlukan lagi: server sudah berjalan di Supabase (lihat README). Panduan ini hanya bila suatu saat ingin memakai Vercel.
+
 **Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Excel & Sheet). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
 
 **Cara termudah:** buka [halaman Siapkan migrasi](https://eful92.github.io/Reject-all2027/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.

@@ -538,3 +538,23 @@ test('PIN: daftar nama, PIN massal, aturan, dan batas percobaan', async t => {
   assert.equal((await call(spv, 'PUT', '/records/uid-jenis-02', { qty: '3' })).status, 403);
   assert.deepEqual((await app.pool.query('SELECT "Uom" AS u FROM rekap_temuan ORDER BY "Nama Item", "Uom"')).rows.map(r => r.u), ['BTG', 'BX']);
 });
+
+test('tautan sekali pakai membuat sandi Admin di server tanpa ADMIN_PASSWORD', async t => {
+  const { createHash } = await import('node:crypto');
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL });
+  await app.pool.query('TRUNCATE photos, records, master, passwords, kv, config');
+  await new Promise(r => app.server.listen(0, r));
+  t.after(() => app.close());
+  const kirim = async (path, body) => (await fetch(`http://localhost:${app.server.address().port}${path}`, { method: 'POST', body: JSON.stringify(body) })).status;
+  const pasang = sampai => app.pool.query("INSERT INTO config VALUES ('kodeAwal',$1) ON CONFLICT (k) DO UPDATE SET v=$1", [JSON.stringify({ sidik: createHash('sha256').update('kode-panjang').digest('hex'), sampai })]);
+  assert.equal(await kirim('/mulai', { kode: 'kode-panjang', baru: 'sandi-admin-1' }), 400); // belum ada kode
+  await pasang(Date.now() - 1);
+  assert.equal(await kirim('/mulai', { kode: 'kode-panjang', baru: 'sandi-admin-1' }), 400); // kedaluwarsa
+  await pasang(Date.now() + 60000);
+  assert.equal(await kirim('/mulai', { kode: 'salah', baru: 'sandi-admin-1' }), 400);
+  assert.equal(await kirim('/mulai', { kode: 'kode-panjang', baru: 'pendek' }), 400); // kode tidak hangus
+  assert.equal(await kirim('/mulai', { kode: 'kode-panjang', baru: 'sandi-admin-1' }), 200);
+  assert.equal(await kirim('/login', { nama: 'Admin', password: 'sandi-admin-1' }), 200);
+  assert.equal(await kirim('/mulai', { kode: 'kode-panjang', baru: 'sandi-admin-2' }), 400); // hanya sekali
+  assert.equal(await kirim('/lupa', { nama: 'Admin', kode: '', baru: 'sandi-admin-2' }), 400);
+});

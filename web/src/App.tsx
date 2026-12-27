@@ -2,7 +2,7 @@ import { lazy, Suspense, useEffect, useRef, useState } from 'react';
 import { useQuery, useQueryClient } from '@tanstack/react-query';
 import { allRecords, db, getKv, getMaster, putKv } from './db';
 import { dalamBagian, kelola, TEKNISI, users, type Role, type User } from './domain';
-import { api, belumTerkirim, importLocal, logout, ONLINE_MODE, sync, type Session } from './sync';
+import { api, buatSemuaPin, belumTerkirim, importLocal, logout, ONLINE_MODE, sync, type Session } from './sync';
 import Input from './pages/Input';
 import Login from './pages/Login';
 import { useUpdate } from './update';
@@ -30,7 +30,7 @@ export default function App() {
   const localName = useQuery({ queryKey: ['user'], queryFn: async () => (await getKv<string>('user')) || '' }).data;
   const status = useQuery({
     queryKey: ['sync', session?.nama], enabled: ONLINE_MODE && !!session, networkMode: 'always', staleTime: 0,
-    refetchInterval: 30000, refetchOnReconnect: 'always', refetchOnWindowFocus: true,
+    refetchInterval: () => (qc.getQueryData<unknown[]>(['antrean'])?.length ? 30000 : 60000), // lebih sering selama ada yang belum terkirim refetchOnReconnect: 'always', refetchOnWindowFocus: true,
     queryFn: async () => {
       try { await sync(); } finally { await qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); }
       return true;
@@ -121,7 +121,7 @@ export default function App() {
               {i === 1 && user.peran !== 'SPV QA' && <Data records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
                 setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
-                buatPin={session ? async () => (await (await api('/pin/massal', { method: 'POST' })).json()).user : undefined}
+                buatPin={session ? buatSemuaPin : undefined}
                 akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
               {i === 3 && <Dashboard key={user.nama} records={records} user={user} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : user.peran === 'Manager' ? '@manager' : ''} aktif={aktif === 3} />}
             </Suspense>

@@ -115,17 +115,30 @@ async function push(me: string) {
   }
 }
 
+/** PIN dibuat server 10 orang per permintaan. */
+export async function buatSemuaPin() {
+  const semua: { nama: string; plant: string; peran: string; pin: string }[] = [];
+  for (let i = 0; i < 30; i++) {
+    const r: { user: typeof semua; sisa?: number } = await (await api('/pin/massal', { method: 'POST' })).json().catch(e => { if (semua.length) return { user: [] }; throw e; });
+    semua.push(...r.user);
+    if (!r.sisa || !r.user.length) break;
+  }
+  return semua;
+}
+
+let masterCek = 0; // master jarang berubah: cukup tiap 5 menit
 async function pullMaster(segera = false) {
   if ((await (await db).getAll('outbox')).some(o => o.t === 'master')) return; // perubahan lokal belum terkirim
   const have = (await getKv<number>('masterVersion')) || 0;
   const body: { version: number; master: Master | null } = await (await api(`/master?have=${have}${segera ? '&segera=1' : ''}`)).json();
+  masterCek = Date.now();
   if (body.master) { await putKv('master', normalizeMaster(body.master)); await putKv('masterVersion', body.version); }
 }
 
 async function pull() {
   const d = await db;
   const pending = await d.getAll('outbox');
-  await pullMaster();
+  if (Date.now() - masterCek > 290_000 || !(await getKv<number>('masterVersion'))) await pullMaster();
   // peran, plant, atau bagian diubah Admin: data yang boleh dilihat berubah, jadi ambil ulang
   const s = await getKv<Session>('session');
   const u = users(await getMaster()).find(x => x.nama === s?.nama);

@@ -9,6 +9,8 @@ const simpan = (k: string, v: string) => { try { localStorage.setItem(k, v); } c
 const terakhir = (): string[] => { try { const v = JSON.parse(ingat('login.nama') || '[]'); return Array.isArray(v) ? v.filter(x => typeof x === 'string') : []; } catch { return []; } };
 const inisial = (n: string) => n.trim().split(/\s+/).slice(0, 2).map(x => x[0]).join('').toUpperCase();
 
+const kodeMulai = () => /^#mulai=([\w-]{20,})$/.exec(location.hash)?.[1] || '';
+
 /** Masuk: pilih plant, pilih nama, lalu PIN. Plant dan nama terakhir diingat di HP ini. */
 export default function Login({ onDone }: { onDone: () => void }) {
   const data = useQuery({ queryKey: ['pengguna'], queryFn: async () => (await (await api('/pengguna')).json()) as Daftar, networkMode: 'always', staleTime: 0, retry: 1, refetchOnReconnect: 'always' });
@@ -16,11 +18,14 @@ export default function Login({ onDone }: { onDone: () => void }) {
   const [orang, setOrang] = useState<Orang | null>(null);
   const [sandi, setSandi] = useState<'' | 'masuk' | 'lupa'>('');
   const [cari, setCari] = useState('');
+  const [mulai, setMulai] = useState(kodeMulai);
+  useEffect(() => { const f = () => setMulai(kodeMulai()); addEventListener('hashchange', f); return () => removeEventListener('hashchange', f); }, []);
   const sisa = useQuery({ queryKey: ['sisa'], queryFn: belumTerkirim, networkMode: 'always', staleTime: 0 }).data;
   const d = data.data;
   const pilihPlant = (p: string) => { setPlant(p); setCari(''); simpan('login.plant', p); };
   const selesai = (nama: string) => { simpan('login.nama', JSON.stringify([nama, ...terakhir().filter(x => x !== nama)].slice(0, 5))); onDone(); };
 
+  if (mulai) return <Mulai kode={mulai} onSelesai={() => { history.replaceState(null, '', location.pathname + location.search); setMulai(''); }} onDone={onDone} />;
   if (sandi) return <Sandi lupa={sandi === 'lupa'} onLupa={() => setSandi(sandi === 'lupa' ? 'masuk' : 'lupa')} onKembali={() => setSandi('')} onDone={onDone} />;
   if (orang) return <Pin key={orang.nama} orang={orang} onKembali={() => setOrang(null)} onDone={() => selesai(orang.nama)} />;
 
@@ -116,6 +121,37 @@ function Pin({ orang, onKembali, onDone }: { orang: Orang; onKembali: () => void
   );
 }
 
+/** Tautan sekali pakai (#mulai=kode): pemilik membuat kata sandi Admin sendiri. */
+function Mulai({ kode, onSelesai, onDone }: { kode: string; onSelesai: () => void; onDone: () => void }) {
+  const [err, setErr] = useState('');
+  const [busy, setBusy] = useState(false);
+  const [lihat, setLihat] = useState(false);
+  const kirim = async (e: FormEvent<HTMLFormElement>) => {
+    e.preventDefault();
+    const f = new FormData(e.currentTarget), baru = String(f.get('baru'));
+    if (baru !== String(f.get('ulang'))) return setErr('Kedua isian belum sama.');
+    setBusy(true); setErr('');
+    try {
+      const { nama } = await (await api('/mulai', { method: 'POST', body: JSON.stringify({ kode, baru }) })).json();
+      await login(nama, baru); onSelesai(); onDone();
+    } catch (x) { setErr((x as Error).message); } finally { setBusy(false); }
+  };
+  const tipe = lihat ? 'text' : 'password';
+  return (
+    <form className="masuk login" onSubmit={kirim}>
+      <h2>Buat kata sandi Admin</h2>
+      <p className="hint">Hanya sekali. Minimal 8 karakter. Catat baik-baik dan jangan dibagikan.</p>
+      <input type="hidden" name="username" autoComplete="username" value="Admin" readOnly />
+      <label htmlFor="baru">Kata sandi baru</label><input id="baru" name="baru" type={tipe} minLength={8} autoComplete="new-password" autoCapitalize="none" required />
+      <label htmlFor="ulang">Ketik sekali lagi</label><input id="ulang" name="ulang" type={tipe} minLength={8} autoComplete="new-password" autoCapitalize="none" required />
+      <label className="lihat"><input type="checkbox" checked={lihat} onChange={e => setLihat(e.target.checked)} /> Tampilkan sandi</label>
+      {err && <p className="err" role="alert">{err}</p>}
+      <button className="go" disabled={busy}>{busy ? 'Menyimpan…' : 'Simpan dan masuk'}</button>
+      <button type="button" className="tautan" onClick={onSelesai}>Ke halaman masuk</button>
+    </form>
+  );
+}
+
 /** Masuk dengan mengetik nama dan sandi: Admin, Manager, Teknisi. */
 function Sandi({ lupa, onLupa, onKembali, onDone }: { lupa: boolean; onLupa: () => void; onKembali: () => void; onDone: () => void }) {
   const [err, setErr] = useState('');
@@ -139,7 +175,7 @@ function Sandi({ lupa, onLupa, onKembali, onDone }: { lupa: boolean; onLupa: () 
       <label htmlFor="nama">Nama</label><input id="nama" name="nama" autoComplete="username" autoCapitalize="words" required />
       {lupa && <>
         <label htmlFor="kode">Kode pemulihan</label><input id="kode" name="kode" type="password" autoComplete="off" required />
-        <p className="hint">Isi dengan nilai <b>ADMIN_PASSWORD</b> di Vercel → Settings → Environment Variables.</p>
+        <p className="hint">PIC, SPV, dan user lain: minta Admin membuatkan sandi atau PIN baru. Kode ini hanya dipegang pengelola aplikasi.</p>
       </>}
       <label htmlFor="password">{lupa ? 'Kata sandi baru' : 'Kata sandi'}</label><input id="password" name="password" type={lihat ? 'text' : 'password'} autoCapitalize="none" autoComplete={lupa ? 'new-password' : 'current-password'} minLength={lupa ? 8 : undefined} required />
       <label className="lihat"><input type="checkbox" checked={lihat} onChange={e => setLihat(e.target.checked)} /> Tampilkan sandi</label>

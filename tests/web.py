@@ -91,7 +91,19 @@ with sync_playwright() as p:
     ctx, pg = buka(seed=[LAMA])
     if ONLINE:
         expect(pg.locator('.masuk')).to_contain_text('Belum ada PIC atau SPV')
-        masuk(pg, 'Admin', 'rahasia-admin')
+        if os.environ.get('MULAI'):  # server tanpa ADMIN_PASSWORD: sandi Admin dibuat lewat tautan sekali pakai
+            pg.evaluate('k => { location.hash = "mulai=" + k }', os.environ['MULAI'])
+            pg.fill('#baru', 'rahasia-admin')
+            pg.fill('#ulang', 'rahasia-admim')
+            pg.click('.login .go')
+            expect(pg.locator('.err')).to_contain_text('belum sama')
+            pg.fill('#ulang', 'rahasia-admin')
+            pg.click('.login .go')
+            expect(pg.locator('nav button', has_text='Akun')).to_be_visible()
+            assert '#' not in pg.url, pg.url
+            assert pg.request.post(BASE + 'api/mulai', data={'kode': os.environ['MULAI'], 'baru': 'sandi-kedua'}).status == 400
+        else:
+            masuk(pg, 'Admin', 'rahasia-admin')
         pg.get_by_role('button', name='Unggah data lama di HP ini').click()
         expect(pg.locator('#toast')).to_contain_text('1 data lama')
         tab(pg, 'Setting')

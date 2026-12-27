@@ -2,12 +2,15 @@
 
 ## Mode online (2026-12-28)
 
-Selesai dan diuji dengan PostgreSQL lokal, fungsi Vercel yang dijalankan lokal (database kosong), serta Apps Script tiruan. **Belum diuji di Vercel, Supabase, Google Sheet, dan HP sungguhan**, karena mode online belum di-deploy. Yang harus dilakukan pemilik:
+Server berjalan di Supabase (Edge Function `api`, project `reject-all`) dan aplikasi di GitHub Pages. Diuji lewat tes otomatis dengan Deno dan PostgreSQL lokal. Belum diuji: Google Sheet sungguhan dan HP para PIC.
 
-1. Ubah file rekap `.xlsx` menjadi Google Sheets (File → Save as Google Sheets).
-2. Deploy sekali ke Vercel dengan project Supabase baru ([MIGRASI.md](MIGRASI.md)).
-3. Admin mengisi user, membuat PIN sekaligus, dan mengatur sandi akun Teknisi di Setting → User.
-4. Teknisi membuka Setting → Excel & Sheet dan mengikuti tiga langkahnya.
+Langkah pemilik:
+
+1. Buat sandi Admin lewat tautan sekali pakai.
+2. Setting: isi plant, item, rak, coretan, dan user, lalu simpan dan buat PIN.
+3. Atur sandi akun Teknisi, lalu sambungkan Google Sheet di Setting → Excel & Sheet.
+
+Batas paket gratis Supabase: 500.000 panggilan fungsi per bulan dan database 500 MB. Aplikasi yang terbuka memeriksa data tiap 60 detik (30 detik bila ada yang belum terkirim).
 
 ## Keterbatasan versi lama (`form-reject_versi_4.html`)
 

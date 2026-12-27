@@ -89,10 +89,10 @@ export function driveClient(url, kunci) {
 }
 
 /** migrate: true = jalankan schema.sql tiap start; 'sekali' = hanya bila database kosong atau schema.sql berubah (serverless). */
-export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey, polaScript = SCRIPT_URL }) {
+export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey, polaScript = SCRIPT_URL, schema }) {
   const driveEnv = driveClient(driveUrl, driveKey);
   // query_timeout (sisi klien) dipakai karena pooler Supabase tidak meneruskan statement_timeout
-  const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000, connectionTimeoutMillis: 8000 });
+  const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000, idleTimeoutMillis: 5000, connectionTimeoutMillis: 8000 });
   pool.on('error', e => console.error('pg', e.message));
   let redis;
   if (redisUrl) {
@@ -100,7 +100,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     redis.on('error', e => console.error('redis', e.message));
     await redis.connect();
   } else redis = pgStore(pool);
-  const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
+  schema ??= await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
   const versi = createHash('sha256').update(schema).digest('hex');
   const terpasang = async () => (await pool.query("SELECT to_regclass('public.config') AS t")).rows[0].t
     && (await pool.query("SELECT v FROM config WHERE k='skema'")).rows[0]?.v === versi;
@@ -265,10 +265,24 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         user: (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && u.nama !== adminUser && u.nama !== TEKNISI).map(u => ({ ...u, siap: ada.has(u.nama), pin: !!ada.get(u.nama) })),
       };
     }],
+    // Server tanpa ADMIN_PASSWORD (Supabase Edge): pemilik membuat sandi Admin lewat tautan sekali pakai.
+    // Yang tersimpan di config 'kodeAwal' hanya { sidik: sha256, sampai: waktu habis }.
+    ['POST', /^\/mulai$/, async req => {
+      const { kode, baru } = await json(req, 2000);
+      await batasi('mulai');
+      need(String(baru || '').length >= 8, 400, 'Kata sandi minimal 8 karakter');
+      const sidik = createHash('sha256').update(String(kode ?? '')).digest('hex');
+      const pakai = await pool.query("DELETE FROM config WHERE k='kodeAwal' AND v->>'sidik'=$1 AND (v->>'sampai')::bigint > $2 RETURNING k", [sidik, Date.now()]);
+      need(pakai.rowCount, 400, 'Tautan ini sudah dipakai atau kedaluwarsa. Minta tautan baru.');
+      await simpanSandi({ nama: adminUser, peran: 'Admin' }, baru);
+      await cabut(adminUser);
+      await redis.del(['mulai', 'fail:' + adminUser]);
+      return { nama: adminUser };
+    }],
     // Lupa password: kodenya ADMIN_PASSWORD di server, jadi hanya pemilik deployment yang bisa memakainya
     ['POST', /^\/lupa$/, async req => {
       const { nama, kode, baru } = await json(req, 2000);
-      need(adminPassword, 400, 'Lupa password belum aktif. Isi ADMIN_PASSWORD di server.');
+      need(adminPassword, 400, 'Minta Admin membuat sandi baru di Setting → User. Bila sandi Admin yang lupa, minta tautan baru ke pengelola aplikasi.');
       // satu penghitung untuk semua nama: kode yang sama tidak bisa ditebak lewat banyak nama
       await batasi('lupa');
       const sidik = v => createHash('sha256').update(String(v ?? '').trim()).digest();
@@ -297,7 +311,8 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['POST', /^\/pin\/massal$/, async req => {
       need(kelola(await auth(req)), 403, 'Khusus Admin');
       const ada = new Set((await pool.query('SELECT nama FROM passwords')).rows.map(r => r.nama));
-      const baru = (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && !ada.has(u.nama)).slice(0, 100);
+      const belum = (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && !ada.has(u.nama));
+      const baru = belum.slice(0, 10); // bertahap: menghitung hash berat, waktu CPU per permintaan terbatas
       const user = [];
       for (const u of baru) {
         let pin;
@@ -305,7 +320,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         await simpanSandi(u, pin);
         user.push({ ...u, pin });
       }
-      return { user };
+      return { user, sisa: belum.length - baru.length };
     }],
     ['POST', /^\/password\/saya$/, async req => {
       const u = await auth(req);
@@ -500,9 +515,9 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
   ];
 
-  const server = http.createServer(async (req, res) => {
+  const handle = async (req, res) => {
     const headers = { 'Cache-Control': 'no-store', 'X-Content-Type-Options': 'nosniff' };
-    if (allowOrigin) Object.assign(headers, { 'Access-Control-Allow-Origin': allowOrigin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT', Vary: 'Origin' });
+    if (allowOrigin) Object.assign(headers, { 'Access-Control-Allow-Origin': allowOrigin, 'Access-Control-Allow-Headers': 'Authorization, Content-Type', 'Access-Control-Allow-Methods': 'GET, POST, PUT', 'Access-Control-Max-Age': '86400', Vary: 'Origin' });
     const send = (status, data) => {
       let out = Buffer.from(JSON.stringify(data));
       if (out.length > 1024 && /\bgzip\b/.test(req.headers['accept-encoding'] || '')) { out = gzipSync(out); headers['Content-Encoding'] = 'gzip'; }
@@ -525,6 +540,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       if (!e.status) console.error(e);
       send(e.status || 500, { error: e.status ? e.message : 'Kesalahan server' });
     }
-  });
-  return { server, pool, redis, close: async () => { server.closeAllConnections(); server.close(); await pool.end(); await redis.quit(); } };
+  };
+  const server = http.createServer(handle);
+  return { handle, server, pool, redis, close: async () => { server.closeAllConnections(); server.close(); await pool.end(); await redis.quit(); } };
 }
