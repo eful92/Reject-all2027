@@ -520,6 +520,8 @@ with sync_playwright() as p:
                 masuk(p8, peran)
                 tab(p8, 'Dashboard')
                 expect(p8.frame_locator('#dash').locator('#content')).to_contain_text('Reject per Lokasi')
+                if peran == 'Manager':
+                    expect(p8.frame_locator('#dash').locator('.antar')).to_contain_text('Pareto Plant Pengirim')
             masuk(p8, 'Admin')
             tab(p8, 'Data')
             p8.locator('.kartu li>button').first.click()

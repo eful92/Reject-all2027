@@ -1571,8 +1571,9 @@ function grafikTren(labels, batangData, garisData, opt){
 }
 
 /* ---- 3.5.2 Pareto ---- */
-function grafikPareto(items){
-  var W = lebarGrafik(), H = 320, L = 58, R = 44, T = 18, B = 86;
+/** lebar: bidang gambar lebih kecil untuk kartu sempit, supaya tulisannya tetap terbaca. */
+function grafikPareto(items, lebar0){
+  var W = Math.min(lebar0 || 9999, lebarGrafik()), H = 320, L = 58, R = 44, T = 18, B = 86;
   var x0 = L, x1 = W - R, y0 = T, y1 = H - B;
   var n = items.length || 1, lebar = (x1 - x0) / n, bw = Math.min(34, lebar * 0.6);
   var jml = total(items, function(x){ return x.v; }) || 1;
@@ -1902,6 +1903,21 @@ function kartuArea(rows){
     + (semua > ada ? '<p class="area__info">' + num(semua - ada) + ' ' + sat() + ' tanpa lokasi rak (mis. Antar Site) tidak masuk peta.</p>' : ''), '');
 }
 /* ---- Tampilan utama: isi mode TV, disusun mengalir untuk HP dan desktop ---- */
+/* ---- Reject Antar Site: plant pengirim mana yang paling banyak menyumbang ---- */
+function barisAntar(rows){ return rows.filter(function(r){ return /antar site/i.test(r.asal || ''); }); }
+function pengirimAntar(antar, fn){
+  return kelompok(antar, 'pAsal', fn).map(function(x){ return { k:x.k === '(kosong)' ? 'Belum diisi' : x.k.replace(/^Plant /, ''), v:x.v }; });
+}
+function blokAntarSite(rows){
+  var antar = barisAntar(rows);
+  if (!antar.length) return '';
+  return '<div class="grid grid--3 antar">'
+    + kartu('Antar Site: Pareto Plant Pengirim', num(total(antar, function(r){ return r.qty; })) + ' ' + sat() + ' reject dari kiriman plant lain, '
+        + rupiahRingkas(total(antar, function(r){ return r.rp; })) + '.', grafikPareto(pengirimAntar(antar, M().get).slice(0, 8), 400), '')
+    + kartu('Antar Site: Pareto Jenis Defect', 'Defect pada barang kiriman antar plant.', grafikPareto(kelompokDefect(antar, M().get).slice(0, 6), 400), '')
+    + kartuAntarSite(rows)
+    + '</div>';
+}
 function LEGENDA_PARETO(){ return legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]); }
 function dashboardUtama(rows, years, banyakTahun){
   return '<div class="utama">' + blokKPI(rows, banyakTahun)
@@ -1910,7 +1926,7 @@ function dashboardUtama(rows, years, banyakTahun){
     + '<div class="grid grid--2">'
     +   kartu('Pareto Jenis Defect', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), LEGENDA_PARETO())
     +   kartu('Pareto Jenis Handling', '', grafikPareto(kelompok(rows, 'kat', M().get).slice(0, 8)), LEGENDA_PARETO())
-    + '</div><div class="grid grid--2">'
+    + '</div>' + blokAntarSite(rows) + '<div class="grid grid--2">'
     +   kartu('Tren per Bulan', '', grafikTrenBulanan(rows), legenda([{ c:'#213a37', n:M().nama }, { c:'#A9762A', n:'Nilai (Rp)' }]))
     +   (banyakTahun ? kartu('Perbandingan Tahun', '', grafikKelompok(BLN.slice(1), years.map(function(y, i){
           return { nama:String(y), warna:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], data:BLN.slice(1).map(function(_, b){ return total(rows.filter(function(r){ return r.thn === y && r.bln === b + 1; }), M().get); }) };
@@ -2441,6 +2457,12 @@ function blokSorotan(rows, banyakTahun){
     poin.push(['#A9762A', 'Lokasi terbanyak <b>Area ' + esc(ga[0].k) + '</b> ('
       + num(persen(ga[0].v, q), 1) + '%), didominasi kategori <b>' + esc(gk[0].k) + '</b>.']);
   }
+  var antar = barisAntar(rows), jmlAntar = total(antar, function(r){ return r.qty; });
+  if (jmlAntar) {
+    var kirim = pengirimAntar(antar, function(r){ return r.qty; });
+    poin.push(['#5B6470', 'Reject antar site <b>' + num(jmlAntar) + ' ' + sat() + '</b> (' + num(persen(jmlAntar, q), 1) + '% dari total), '
+      + (kirim[1] && kirim[1].v === kirim[0].v ? 'pengirim teratas sama banyak: <b>' + esc(kirim[1].k) + '</b> dan <b>' : 'pengirim tertinggi <b>') + esc(kirim[0].k) + '</b> ' + num(kirim[0].v) + ' ' + sat() + ' (' + num(persen(kirim[0].v, jmlAntar), 1) + '%).']);
+  }
   var gi = kelompok(rows, 'item', function(r){ return r.rp; });
   if (gi.length && gi[0].v > 0) {
     poin.push(['#4F6F52', 'Kerugian rupiah terbesar dari <b>' + esc(gi[0].k) + '</b> senilai <b>'
@@ -2568,7 +2590,7 @@ function kartuAntarSite(rows){
   }).join('') + '</div>';
 
   var totalAntar = total(antar, M().get), semua = total(rows, M().get);
-  return kartu('Reject Antar Site',
+  return kartu('Antar Site: Rute Kirim',
     'Barang kiriman plant lain, ' + M().fmt(totalAntar) + ' dari ' + M().fmt(semua)
     + ' (' + num(persen(totalAntar, semua), 1) + '% dari total). Arah panah: plant pengirim '
     + '\u2192 plant yang menemukan.', isi, '');
@@ -2932,6 +2954,7 @@ body:not(.satu-layar) .utama .donut{gap:12px}
 .area__info{margin:6px 0 0;font-size:12px;color:var(--muted)}
 @media screen and (min-width:721px){
   body:not(.satu-layar) .utama .grid--2>.card:only-child{grid-column:1/-1}
+  body:not(.satu-layar) .utama .antar{grid-template-columns:repeat(3,minmax(0,1fr))}
   body:not(.satu-layar) .utama .kpis{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;margin:0}
   body:not(.satu-layar) .utama .kpis>.kpi:first-child{grid-column:auto}
 }

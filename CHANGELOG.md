@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-28: Dashboard: bagian **Antar Site** berisi pareto plant pengirim, pareto defect, dan rute kirim; pengirim tertinggi masuk catatan otomatis.
+
 - 2026-12-28: Dashboard dan mode TV: **Pareto Jenis Handling** (category defect) berdampingan dengan pareto defect, dan masuk catatan otomatis.
 
 - 2026-12-27: **Tanpa validasi**: temuan langsung sah begitu disimpan; Tolak/Validasi dan kolom Status dihapus. Temuan lama yang masih menunggu otomatis menjadi sah. Edit dan hapus oleh SPV/Admin tetap ada dan tercatat di riwayat.
