@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: **Lupa password?** di layar login; kode pemulihannya `ADMIN_PASSWORD` di server.
+
 - 2026-12-27: Migrasi lebih singkat: database bisa disambungkan dari Vercel tanpa menyalin URL; beberapa file cadangan dipulihkan dan diunggah sekaligus.
 
 - 2026-12-27: Setting: daftar setelan yang belum beres, hapus data contoh sekali klik, salin item ke semua plant.

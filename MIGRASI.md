@@ -65,7 +65,7 @@ Cara lain untuk `DATABASE_URL`: pasang integrasi Supabase di Vercel; variabel `P
 
 Layar Masuk menampilkan **Server tersambung** bila Vercel dan Supabase sudah terhubung.
 
-Lupa sandi Admin: di Supabase SQL Editor jalankan `DELETE FROM passwords WHERE nama='Admin';`, lalu Redeploy di Vercel (sandi kembali ke `ADMIN_PASSWORD`).
+Lupa password: di layar login tekan **Lupa password?**, isi nama, **kode pemulihan** (nilai `ADMIN_PASSWORD` di Vercel → Settings → Environment Variables), dan sandi baru.
 
 ## 4. Pindahkan data
 

@@ -86,6 +86,16 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(admin, 'POST', '/password', { nama: 'Admin', password: own })).status, 200);
   assert.equal((await call(admin, 'GET', '/records')).status, 200);
 
+  // lupa password: kode = ADMIN_PASSWORD, sandi lama dan sesi lama tidak berlaku lagi
+  const lama = await login('Sari', 'sandi-Sari-1');
+  assert.equal((await call(null, 'POST', '/lupa', { nama: 'Sari', kode: 'salah', baru: 'sandi-lupa-99' })).status, 400);
+  assert.equal((await call(null, 'POST', '/lupa', { nama: 'TidakAda', kode: 'rahasia-admin', baru: 'sandi-lupa-99' })).status, 400);
+  assert.equal((await call(null, 'POST', '/lupa', { nama: 'Sari', kode: ' rahasia-admin ', baru: 'sandi-lupa-99' })).status, 200);
+  assert.equal((await call(lama, 'GET', '/records')).status, 401);
+  assert.ok(await login('Sari', 'sandi-lupa-99'));
+  for (let i = 0; i < 9; i++) await call(null, 'POST', '/lupa', { nama: 'Sari', kode: 'salah', baru: 'sandi-lupa-99' });
+  assert.equal((await call(null, 'POST', '/lupa', { nama: 'Sari', kode: 'rahasia-admin', baru: 'sandi-lupa-99' })).status, 429);
+
   // ganti sandi sendiri: perlu sandi lama, sesi lain dicabut, sesi ini tetap
   const [s1, s2] = [await login('SpvL', 'sandi-SpvL-1'), await login('SpvL', 'sandi-SpvL-1')];
   assert.equal((await call(s1, 'POST', '/password/saya', { lama: 'salah', baru: 'sandi-baru-99' })).status, 400);

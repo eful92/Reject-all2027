@@ -127,24 +127,34 @@ export default function App() {
 
 function Login({ onDone }: { onDone: () => void }) {
   const [err, setErr] = useState('');
+  const [lupa, setLupa] = useState(false);
   const [busy, setBusy] = useState(false);
   const server = useQuery({ queryKey: ['health'], queryFn: async () => { await api('/health'); return true; }, networkMode: 'always', staleTime: 0, retry: 1 });
   const submit = async (e: FormEvent<HTMLFormElement>) => {
     e.preventDefault();
     const f = new FormData(e.currentTarget);
     setBusy(true); setErr('');
-    try { await login(String(f.get('nama')).trim(), String(f.get('password'))); onDone(); }
+    const nama = String(f.get('nama')).trim(), password = String(f.get('password'));
+    try {
+      if (lupa) await api('/lupa', { method: 'POST', body: JSON.stringify({ nama, kode: f.get('kode'), baru: password }) });
+      await login(nama, password); onDone();
+    }
     catch (x) { setErr((x as Error).message); }
     finally { setBusy(false); }
   };
   return (
     <form className="login" onSubmit={submit}>
-      <h2>Masuk</h2>
+      <h2>{lupa ? 'Lupa password' : 'Masuk'}</h2>
       <p role="status" className={server.isError ? 'err' : ''}>{server.isError ? `Server belum tersambung: ${server.error.message}` : server.data ? 'Server tersambung.' : 'Memeriksa server…'}</p>
       <label htmlFor="nama">Nama</label><input id="nama" name="nama" autoComplete="username" required />
-      <label htmlFor="password">Kata sandi</label><input id="password" name="password" type="password" autoComplete="current-password" required />
+      {lupa && <>
+        <label htmlFor="kode">Kode pemulihan</label><input id="kode" name="kode" type="password" autoComplete="off" required />
+        <p className="hint">Isi dengan nilai <b>ADMIN_PASSWORD</b> di Vercel → Settings → Environment Variables. User selain Admin bisa juga minta Admin mengganti sandinya.</p>
+      </>}
+      <label htmlFor="password">{lupa ? 'Kata sandi baru' : 'Kata sandi'}</label><input id="password" name="password" type="password" autoComplete={lupa ? 'new-password' : 'current-password'} minLength={lupa ? 8 : undefined} required />
       {err && <p className="err" role="alert">{err}</p>}
-      <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
+      <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : lupa ? 'Simpan & masuk' : 'Masuk'}</button>
+      <button type="button" className="tautan" onClick={() => { setLupa(!lupa); setErr(''); }}>{lupa ? 'Kembali ke login' : 'Lupa password?'}</button>
     </form>
   );
 }

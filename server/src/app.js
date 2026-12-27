@@ -1,5 +1,5 @@
 import http from 'node:http';
-import { randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
+import { createHash, randomBytes, scrypt as scryptCb, timingSafeEqual } from 'node:crypto';
 import { readFile } from 'node:fs/promises';
 import { gzipSync } from 'node:zlib';
 import { promisify } from 'node:util';
@@ -196,6 +196,24 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const token = randomBytes(32).toString('hex');
       await redis.multi().set('session:' + token, user.nama, { EX: TTL }).sAdd('sessions:' + user.nama, token).expire('sessions:' + user.nama, TTL).exec();
       return { ...user, token };
+    }],
+    // Lupa password: kodenya ADMIN_PASSWORD di server, jadi hanya pemilik deployment yang bisa memakainya
+    ['POST', /^\/lupa$/, async req => {
+      const { nama, kode, baru } = await json(req, 2000);
+      need(adminPassword, 400, 'Lupa password belum aktif. Isi ADMIN_PASSWORD di server.');
+      // satu penghitung untuk semua nama: kode yang sama tidak bisa ditebak lewat banyak nama
+      need(+(await redis.get('lupa')) < 10, 429, 'Terlalu banyak percobaan. Coba lagi 15 menit.');
+      const sidik = v => createHash('sha256').update(String(v ?? '').trim()).digest();
+      if (!timingSafeEqual(sidik(kode), sidik(adminPassword))) {
+        await redis.multi().incr('lupa').expire('lupa', 900).exec();
+        throw new Fail(400, 'Kode pemulihan salah');
+      }
+      const user = await findUser(text(nama, 100));
+      need(user, 400, 'Nama user tidak ditemukan');
+      await simpanSandi(user.nama, baru);
+      await cabut(user.nama);
+      await redis.del('fail:' + user.nama);
+      return {};
     }],
     ['POST', /^\/logout$/, async req => { await redis.del('session:' + (await auth(req)).token); return {}; }],
     ['POST', /^\/password$/, async req => {

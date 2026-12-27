@@ -614,3 +614,6 @@ dialog.menukolom::backdrop{background:#10201d26}
 .siap li span{min-width:0}.siap li em{font-style:normal;color:var(--mut)}
 .siap li button{flex:none;min-height:34px;padding:0 14px;font-size:13.5px}
 #p2 .siap .add,#p2 .add.salin{margin:10px 0 0}#p2 .add.salin{margin:0 0 12px}
+
+.login .hint{margin:4px 0 8px;font-size:13px;color:var(--mut)}
+.login .tautan{display:block;width:100%;margin-top:8px;padding:12px;border:0;background:none;box-shadow:none;color:inherit;text-decoration:underline}
