@@ -239,7 +239,7 @@ test('SPV per bagian hanya melihat dan mengubah bagiannya', async t => {
   // aturan di SQL sama dengan di JavaScript
   const db = new pg.Client({ connectionString: process.env.DATABASE_URL });
   await db.connect();
-  const katalog = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../../web/src/katalog.json', import.meta.url), 'utf8'));
+  const katalog = JSON.parse(await (await import('node:fs/promises')).readFile(new URL('../../tests/katalog.uji.json', import.meta.url), 'utf8'));
   const semua = katalog.item.map(r => [r[0], r[2]]);
   const q = await db.query(`SELECT ${kelompokSql('j', 'i')} AS k FROM unnest($1::text[], $2::text[]) WITH ORDINALITY AS t(j, i, n) ORDER BY n`, [semua.map(x => x[0]), semua.map(x => x[1])]);
   await db.end();

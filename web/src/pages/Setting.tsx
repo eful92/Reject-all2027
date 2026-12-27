@@ -192,7 +192,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
         {tab === 1 && <Tabel key={key} judul="Daftar PIC" berkas={`pic ${plant}`} info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
         {tab === 2 && <Tabel key={key} judul="Warna coretan" berkas={`warna ${plant}`} info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
         {tab === 3 && <Tabel key={key} kelas="itemtabel" judul="Master item" berkas={`item ${plant}`}
-          info={`Item dari sheet Master sudah tersedia. Tabel ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.`}
+          info={sheetTabel().length ? `Item dari sheet Master sudah tersedia. Tabel ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.` : `Daftar item untuk ${plant}. Isi lewat Import Excel.`}
           cols={[
             { t: KOLOM_ITEM[0], o: KELOMPOK_ITEM }, { t: KOLOM_ITEM[1], o: SUB_ITEM, opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
             { t: KOLOM_ITEM[3] }, { t: KOLOM_ITEM[4], num: true, setengah: true }, { t: KOLOM_ITEM[5], num: true, setengah: true },

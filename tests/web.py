@@ -178,7 +178,7 @@ with sync_playwright() as p:
     pilih('jenis', 'Pipa Project')
     assert {'HDPE', 'Kelox', 'Pipa PPR', 'SAFE', 'JACKING'} <= set(pilih('sub'))
     pilih('sub', 'Kelox')
-    cari_item('PROTEC')  # fitting Kelox tidak ada di Pipa Project
+    cari_item('UJI PROTEC')  # fitting Kelox tidak ada di Pipa Project
     pilih('jenis', __import__('re').compile('^Fitting$'))
     assert {'Fitting Lokal', 'Fitting Import', 'Fitting PPR', 'PPSU', 'Kelox'} <= set(pilih('sub'))
     pilih('sub', 'Kelox')
@@ -360,8 +360,8 @@ with sync_playwright() as p:
             return str(tujuan)
 
         judul = ['Jenis item', 'Sub kategori', 'Nama item', 'Article number', 'Harga (Rp)', 'Berat (kg)']
-        impor('Master item', xlsx6([judul, ['', '', 'SOCKET AW 1/2"', '', '2500', ''], ['', '', 'socket aw 1/2"', '', '3000', '']]), '0 baru, 1 diperbarui')
-        impor('Master item', xlsx6([judul, ['', '', 'SOCKET AW 1/2"', '', '4000', ''], ['Fitting', 'Fitting Import', 'ITEM BARU X', 'A1', '100', '1'],
+        impor('Master item', xlsx6([judul, ['', '', 'UJI SOCKET 1/2', '', '2500', ''], ['', '', 'uji socket 1/2', '', '3000', '']]), '0 baru, 1 diperbarui')
+        impor('Master item', xlsx6([judul, ['', '', 'UJI SOCKET 1/2', '', '4000', ''], ['Fitting', 'Fitting Import', 'ITEM BARU X', 'A1', '100', '1'],
               ['Pipa Project', 'PPSU', 'salah pasangan', '', '', ''], ['', '', 'tanpa jenis', '', '', '']]), '1 baru, 1 diperbarui, 0 sudah ada (tidak digandakan), 2 dilewati')
         expect(p5.locator('#mf .tr')).to_have_count(n + 2)
         baris = p5.locator('#mf .tr').last
@@ -377,8 +377,8 @@ with sync_playwright() as p:
         jawab(p5, 'asal', 'Produksi')
         jawab(p5, 'jenis', __import__('re').compile('^Fitting$'))
         jawab(p5, 'sub', 'Fitting Lokal')
-        jawab(p5, 'item', 'SOCKET AW 1/2"')
-        expect(p5.locator('#artikel')).to_have_value('20014101022000')
+        jawab(p5, 'item', 'UJI SOCKET 1/2')
+        expect(p5.locator('#artikel')).to_have_value('99000000000007')
         jawab(p5, 'sub', 'Fitting Import')  # item tambahan Admin masuk sub yang dipilih
         jawab(p5, 'item', 'ITEM BARU X')
         expect(p5.locator('#artikel')).to_have_value('A1')

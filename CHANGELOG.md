@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: Daftar item bawaan dikeluarkan dari repo; isi lewat import Excel di Setting → Item (per plant).
+
 - 2026-12-26: Tabel Data: filter ala Excel per kolom, atur kolom, pilih banyak baris (total, salin, Excel, validasi), format tanggal dan angka Indonesia.
 
 - 2026-12-26: Rapikan tampilan: halaman Data dan Dashboard saat kosong, toolbar Data, bilah progres form, tombol panduan.

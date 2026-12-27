@@ -1,6 +1,5 @@
 /* Tabel Master item di Setting: kolom Jenis item + Sub kategori <-> baris master "Jenis|Nama|Article|Harga|Berat[|Category]". */
-import katalog from './katalog.json';
-import { KELOMPOK, kelompokDari } from './domain';
+import { ITEM_BAWAAN, KELOMPOK, kelompokDari } from './domain';
 
 export const KOLOM_ITEM = ['Jenis item', 'Sub kategori', 'Nama item', 'Article number', 'Harga (Rp)', 'Berat (kg)'];
 export const KELOMPOK_ITEM = Object.keys(KELOMPOK);
@@ -8,7 +7,7 @@ export const SUB_ITEM = [...new Set(Object.values(KELOMPOK).flat().map(s => s.la
 export const subDari = (kelompok: string) => (KELOMPOK[kelompok] || []).map(s => s.label);
 /** Fitting Lokal/Import tidak terbaca dari nama jenis, jadi category sheet ikut disimpan. */
 const CATEGORY: Record<string, string> = { 'Fitting Lokal': 'Fittng Lokal', 'Fitting Import': 'Fitting Import' };
-const catSheet = new Map(katalog.item.map(r => [r[2], r[1]]));
+const catSheet = new Map(ITEM_BAWAAN.map(r => [r[2], r[1]]));
 const sama = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
 export function keTabel(baris: string): string[] {
@@ -23,7 +22,7 @@ export function dariTabel([k, sub, nama, art, harga, berat]: string[]) {
   return [jenis, nama, art, harga, berat, ...(CATEGORY[sub] ? [CATEGORY[sub]] : [])].join('|');
 }
 /** Seluruh item sheet dalam bentuk tabel. */
-export const sheetTabel = () => katalog.item.map(r => keTabel([r[0], r[2], r[3], '', r[4], r[1]].join('|')));
+export const sheetTabel = () => ITEM_BAWAAN.map(r => keTabel([r[0], r[2], r[3], '', r[4], r[1]].join('|')));
 
 /** Lengkapi dan periksa satu baris import. Hasil teks = alasan baris ditolak. */
 export function lengkapiItem(isi: string[], lama?: string[]): string[] | string {

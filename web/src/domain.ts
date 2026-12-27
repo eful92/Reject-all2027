@@ -24,9 +24,10 @@ export const uom = (j: string) => (isBox(j || '') ? 'BX' : 'BTG');
 export const tanpaLok = (f: Form) => isBox(f.jenis) || f.asal === 'Antar Site';
 export const qtyOk = (v: string) => Number.isInteger(+v) && +v > 0;
 
-/* Katalog dari sheet Master: [jenis, sub kategori, nama, article, berat kg, jenis fisik]. Tanpa harga. */
+export const ITEM_BAWAAN = katalog.item as string[][];
+/* Item bawaan: [jenis, sub kategori, nama, article, berat kg, jenis fisik]. Sengaja kosong karena repo publik; item diisi lewat import Excel di Setting. */
 const perJenis = new Map<string, string[][]>();
-for (const r of katalog.item) (perJenis.get(r[0]) ?? perJenis.set(r[0], []).get(r[0])!).push(r);
+for (const r of ITEM_BAWAAN) (perJenis.get(r[0]) ?? perJenis.set(r[0], []).get(r[0])!).push(r);
 /* Di form: Jenis item = kelompok, Sub kategori = pilihan di dalamnya.
    Yang disimpan (dan masuk rekap) tetap nilai "Jenis item" dari sheet Master: HDPE, Kelox, Fitting PPR, dst. */
 export type Sub = { label: string; jenis: string; cocok?: (x: string[]) => boolean };
@@ -55,11 +56,11 @@ for (const j of J) if (!Object.values(KELOMPOK).some(s => s.some(x => x.jenis ==
 const tuple = (r: string[]) => [r[0], r[2], r[3], '', r[4], r[1]];
 const semuaSub = Object.values(KELOMPOK).flat();
 const subRow = (r: string[]) => semuaSub.find(s => s.jenis === r[0] && (s.cocok?.(tuple(r)) ?? true));
-const subByItem = new Map(katalog.item.map(r => [r[2], subRow(r)?.label || '']));
+const subByItem = new Map(ITEM_BAWAAN.map(r => [r[2], subRow(r)?.label || '']));
 /** Relasi item → sub kategori (dipakai filter Dashboard). */
 export const subItem = (item: string) => subByItem.get(item) || '';
 // sheet menandai pipa Kelox sebagai fitting; defect-nya harus defect pipa
-const fisikItem = new Map(katalog.item.map(r => [r[2], r[0] === 'Kelox' && pipa(tuple(r)) ? 'Pipa' : r[5]]));
+const fisikItem = new Map(ITEM_BAWAAN.map(r => [r[2], r[0] === 'Kelox' && pipa(tuple(r)) ? 'Pipa' : r[5]]));
 // master item bisa ribuan baris dan dibaca berkali-kali tiap render: urai sekali saja
 const uraian = new Map<string, string[][]>();
 function barisItem(teks = '') {
@@ -174,7 +175,7 @@ export const newUid = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}
 export function defaultMaster(): Master {
   const mk = (pic: string, s: string, warna: string, lokasi: string): PlantCfg => ({
     pic, warna,
-    item: `Pipa Standart|PIPA RUCIKA JIS AW 2 1/2" SC 4M||100000|5\nPipa Project|CONTOH Pipa Project||200000|10\nFitting|CONTOH Fitting ${s}|CONTOH-${s}|10000|0.5`,
+    item: `Pipa Standart|CONTOH Pipa Standart||100000|5\nPipa Project|CONTOH Pipa Project||200000|10\nFitting|CONTOH Fitting ${s}|CONTOH-${s}|10000|0.5`,
     rak: ['A-01', 'A-02', 'B-01'].map(x => `CONTOH Rak ${lokasi} ${x}`).join('\n'),
   });
   return {

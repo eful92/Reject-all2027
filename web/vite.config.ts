@@ -1,3 +1,4 @@
+import { resolve } from 'node:path';
 import { defineConfig } from 'vite';
 import react from '@vitejs/plugin-react';
 import { VitePWA } from 'vite-plugin-pwa';
@@ -12,5 +13,7 @@ export default defineConfig({
       manifest: { name: 'Temuan Reject', short_name: 'Reject', lang: 'id', display: 'standalone', theme_color: '#ffffff', background_color: '#ffffff', icons: [{ src: 'icon.svg', sizes: 'any', type: 'image/svg+xml' }] },
     }),
   ],
+  // tes memakai daftar item karangan: KATALOG=../tests/katalog.uji.json
+  resolve: process.env.KATALOG ? { alias: [{ find: /^\.\/katalog\.json$/, replacement: resolve(process.env.KATALOG) }] } : {},
   server: { proxy: { '/api': 'http://localhost:8787' } },
 });

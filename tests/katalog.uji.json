@@ -1,0 +1,662 @@
+{
+ "item": [
+  [
+   "Pipa Standart",
+   "Pipa Standart",
+   "UJI PIPA STANDART AW",
+   "99000000000001",
+   "5",
+   "Pipa"
+  ],
+  [
+   "HDPE",
+   "Pipa Project",
+   "UJI PIPA HDPE 63",
+   "99000000000002",
+   "6",
+   "Pipa"
+  ],
+  [
+   "Pipa PPR",
+   "Pipa Project",
+   "UJI PIPA PPR 20",
+   "99000000000003",
+   "1",
+   "Pipa"
+  ],
+  [
+   "SAFE",
+   "Pipa Project",
+   "UJI PIPA SAFE 110",
+   "99000000000004",
+   "7",
+   "Pipa"
+  ],
+  [
+   "JACKING",
+   "Pipa Project",
+   "UJI PIPA JACKING 300",
+   "99000000000005",
+   "",
+   "Pipa"
+  ],
+  [
+   "Kelox",
+   "Pipa Project",
+   "UJI PIPA MULTILAYER 16",
+   "99000000000006",
+   "0,1",
+   "Fitting"
+  ],
+  [
+   "Fitting",
+   "Fittng Lokal",
+   "UJI SOCKET 1/2",
+   "99000000000007",
+   "8,48",
+   "Fitting"
+  ],
+  [
+   "Fitting",
+   "Fitting Import",
+   "UJI ELBOW IMPOR",
+   "99000000000008",
+   "2",
+   "Fitting"
+  ],
+  [
+   "Fitting PPR",
+   "Fitting PPR",
+   "UJI TEE PPR",
+   "99000000000009",
+   "1",
+   "Fitting"
+  ],
+  [
+   "PPSU",
+   "PPSU",
+   "UJI SOCKET PPSU",
+   "99000000000010",
+   "1",
+   "Fitting"
+  ],
+  [
+   "Kelox",
+   "Fitting",
+   "UJI PROTEC COUPLING",
+   "99000000000011",
+   "1",
+   "Fitting"
+  ]
+ ],
+ "defect": [
+  [
+   "Warehouse",
+   "Karat",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Kuning",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Bercak Noda",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Belang",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Bengkok Melengkung",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Penyok Gepeng",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Printing Roster Hilang",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Gosong Kena  Matahari",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Dekok Terkena Benda Keras",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Gompal",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Grepes",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Pecah",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Baret",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Tebal Minus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Tebal Over",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Panjang Over",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Panjang Minus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Diameter Over",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Diameter Minus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Diameter Socket Minus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Diameter Socket Over",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Panjang Socket Minus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Panjang Socket Over",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Potongan Tidak Rapi",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Potongan Grepes",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Potongan Berulir",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Potongan Pecah",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Permukaan Tergores",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Potongan Serabut",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Hidrostatik",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Oven",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Impact Test",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Mc Test",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Vicat",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Tensile",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Linyak",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "W(arpage)",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Waviness",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Miring",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Mekar",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socker Kuncup",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Polos",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Berleher",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Gosong",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Ngelipet",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Gembung",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Luka",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Serbuk",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket RR Pecah",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket RR Bersisik",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket RR Minus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Socket Penyok",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Stempel Ngeblur",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Stempel Miring",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Stempel Sebagian Hilang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Stempel Hilang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Rooster Ngeblur",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Rooster Sebagian Hilang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Rooster Hilang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Rooster Tidak Putus-Putus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "No Tumpak Ngeblur",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "No Tumpak Sebagian Hilang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "No Tumpak Hilang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Bentuk Logo Oval/Tidak Standar",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Noda Tinta",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Rooster Tidak Lurus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Warna Pipa Ngedoof/Tidak Glossy (Kasar)",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Bolong",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Pipa Bengkok",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Warna Tidak Standar",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Gembung Kempes",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Kebakar/Lengket",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Luar Salur",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Luar Bersisik",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Luar Garis",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Ngelepek",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Belang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Bercak",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Gelombang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Ngelipet",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Keriput",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Luar Berpori",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Luar Kasar",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Dalam Kasar",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Dalam Salur",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Dalam Garis",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Gradakan",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Dalam Pecah",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Gelang",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Kulit Jeruk",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Dalam Berpori",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Visual Dalam Bercak",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Pipa Putus",
+   "Pipa"
+  ],
+  [
+   "Produksi",
+   "Yang lain:",
+   "Pipa"
+  ],
+  [
+   "Warehouse",
+   "Box Penyok - Atas/Bawah",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Penyok  - Samping",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Penyok - Sudut",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Sobek - Atas/Bawah",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Sobek - Samping",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Sobek - Sudut",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Sobek - Terjatuh - Susunan Tidak Standar",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Sobek - Terjatuh - Getaran Kendaraan",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Sticker Barcode tidak jelas",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Box Pecah - Lonyx",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Basah",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Kotor",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Pipa Penyok",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Pipa Gompal",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Barang Kurang",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Barang Lebih",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "Socket Polos",
+   "Fitting"
+  ],
+  [
+   "Warehouse",
+   "PANJANG PIPA TIDAK STANDARD",
+   "Fitting"
+  ]
+ ],
+ "kategori": [
+  "Handling Muat",
+  "Handling Susun",
+  "Produksi",
+  "Storage",
+  "Return Agen",
+  "Antar Site"
+ ]
+}
