@@ -706,3 +706,120 @@ dialog.detail .ringkas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)
 }
 @media(max-width:359px){header h1{font-size:19px}nav{left:8px;right:8px}nav button{font-size:11.5px}}
 .darisheet{margin:0 0 12px;padding:12px 14px;border-radius:12px;background:#e0ece8;font-size:14px}
+
+/* ===== Compact: semua layar. Kontrol utama tetap minimal 44px di HP ===== */
+@media(max-width:899px){
+  :root{--dock:58px;--nav:calc(var(--dock) + 14px + var(--aman))}
+  header{padding:calc(8px + env(safe-area-inset-top,0px)) 14px 6px}
+  header .ttl{display:flex;align-items:baseline;gap:10px}header h1{flex:none;font-size:18px}header #ctx{flex:1;min-width:0;font-size:12.5px;text-align:right}
+  main{padding:4px 10px calc(var(--nav) + 12px)}
+  nav{left:10px;right:10px;bottom:calc(8px + var(--aman));padding:4px;border-radius:19px}
+  nav button{gap:1px;border-radius:15px;font-size:11.5px}nav svg,nav button.on svg{width:21px;height:21px}
+  nav button.utama:not(.on){padding-bottom:5px}
+  nav button.utama:not(.on) svg{top:-22px;width:46px;height:46px;margin-left:-23px;padding:12px;box-shadow:0 0 0 4px var(--bg),0 8px 16px -6px #213a3780}
+  /* form: label di kiri untuk isian satu baris */
+  .appsheet .kertas{padding:2px 12px;border-radius:16px}
+  .appsheet .baris{padding:7px 0}
+  .appsheet .lb,.appsheet label{font-size:13px}.appsheet .lb{margin-bottom:4px}
+  .appsheet :is(input:not([type=file]),.fld),.appsheet .qty button,.appsheet label.cam{min-height:44px;height:44px;padding-top:0;padding-bottom:0;border-radius:11px;font-size:14.5px}
+  .appsheet .fld{height:auto;padding-top:6px;padding-bottom:6px;line-height:1.3}
+  .appsheet .seg{gap:6px}.appsheet .seg button{min-height:44px;padding:0 10px;border-radius:11px;font-size:14px}
+  .appsheet .seg button.on::before{content:none}
+  .appsheet .qty{gap:6px}.appsheet .qty button{width:44px}.appsheet .qty input{font-size:17px}
+  .appsheet .duo{margin-top:0}
+  .appsheet .baris:not(:has(.seg,.row,.duo)):not(:has(>label:only-child)),.appsheet .baris:has(#foto),.appsheet .baris>label:only-child{display:grid;grid-template-columns:120px minmax(0,1fr);align-items:center;gap:0 8px;margin:0}
+  .appsheet .baris>.lb{margin:0 0 4px}.appsheet .baris:not(:has(.seg,.row))>.lb{margin:0}
+  .appsheet .baris:has(#foto)>:not(.lb){grid-column:2}.appsheet .baris:has(#foto)>.lb{grid-row:1}.appsheet .baris:has(#foto) .duo{grid-row:1}
+  .appsheet .baris>label:only-child input{margin:0}
+  #p0 .bar,#p0.appsheet .bar{left:10px;right:10px;bottom:calc(var(--nav) - 2px);padding:7px;gap:6px;border-radius:16px;grid-template-columns:84px 1fr}
+  #p0.appsheet .bar button{min-height:44px;border-radius:11px;font-size:14.5px}#p0 .bar progress{height:3px}
+  #p0{padding-bottom:76px}
+  .pilih header{padding:6px 12px}.pilih .isi button{min-height:46px;padding:6px 14px}.pilih>input{margin:8px 12px;min-height:44px}
+  /* data: satu daftar rapat, dua baris per temuan */
+  #p1{grid-template-columns:minmax(0,1fr) auto auto;gap:7px 6px}
+  #p1>#q{min-height:44px;height:44px;padding:0 14px;border-radius:13px;font-size:15px}
+  .tombolsaring,.bentuk button{width:44px;height:44px;min-height:44px;border-radius:13px}
+  #p1>.bentuk{grid-column:3;display:block;padding:0}
+  .bentuk button{display:grid;place-items:center;padding:0;background:#fff;color:var(--fg)}.bentuk svg{width:21px;height:21px;fill:none;stroke:currentColor;stroke-width:1.8;stroke-linejoin:round}
+  .bentuk button span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #p1>.statuschip{gap:6px;margin:0 -10px;padding:0 10px}.statuschip button{min-height:36px;padding:0 12px;border-radius:18px;font-size:13px}
+  #p1 .saring{padding:8px;gap:6px;border-radius:14px}#p1 .saring>*{min-height:44px;height:44px;padding-top:0;padding-bottom:0;border-radius:11px;font-size:14px}
+  .kartu{gap:0;background:#fff;border-radius:14px;overflow:hidden}
+  .kartu li{border-radius:0;contain-intrinsic-size:auto 58px}.kartu li+li{border-top:1px solid var(--hair)}
+  .kartu li>button{display:grid;grid-template-columns:minmax(0,1fr);gap:2px;min-height:56px;padding:8px 12px;border-radius:0}
+  .kartu :is(.atas,.bawah){display:flex;align-items:center;justify-content:space-between;gap:10px;min-width:0}
+  .kartu .centang{width:44px;margin:0 -10px 0 0}.kartu .centang input{width:18px;height:18px}
+  .kartu .atas>b{min-width:0;font-size:14.5px;line-height:1.3;font-weight:600;overflow-wrap:anywhere}
+  .kartu .bawah small{flex:1;min-width:0;font-size:12.5px;line-height:1.35;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+  .kartu .jml{display:block;white-space:nowrap}.kartu .jml b{font-size:16px}.kartu .badge{flex:none}.kartu .jml small{font-size:12px}.kartu .badge{margin:0;padding:1px 8px;font-size:11.5px}
+  .hal{margin-top:8px;gap:6px}.hal button,.hal select{min-height:44px;font-size:13.5px}
+  #p1 summary{padding:8px 0;font-size:14px}
+  .terpilih{padding:8px 10px;gap:6px;border-radius:15px}.terpilih p{font-size:13px}.terpilih button{padding:0 12px}
+  /* rincian: data berpasangan dua kolom */
+  dialog.detail{padding:10px 14px calc(14px + var(--aman));border-radius:18px 18px 0 0}
+  dialog.detail .hd h3{padding:4px 0;font-size:16.5px}dialog.detail>input{margin-top:8px;min-height:44px}
+  dialog.detail .act{margin-top:8px}dialog.detail :is(.act,.aksi) button{min-height:44px;font-size:14px}
+  dialog.detail .ringkas{gap:6px;margin:8px 0}.ringkas div{padding:6px 10px;border-radius:10px}.ringkas small{font-size:11.5px}.ringkas b{font-size:14px}
+  /* setting */
+  #p2 input:not([type=checkbox]),#p2 select,#p2 .pilihplant button,#p2 .tambahplant button{height:44px;min-height:44px;padding-top:0;padding-bottom:0;font-size:14px;border-radius:11px}
+  #p2 .card{margin-top:8px;padding:12px;border-radius:16px}#p2 .card.siap{margin-bottom:8px;padding:4px 12px}
+  #p2 .ch{margin-bottom:8px}#p2 .ch b{font-size:15.5px}#p2 .ch small{font-size:12.5px;line-height:1.4}
+  .siap ul{margin:0}.siap li{padding:2px 0;font-size:13px;line-height:1.35;gap:8px}.siap li button{min-height:40px;padding:0 8px;border:0;background:none;color:var(--head);font-weight:600;font-size:13px}
+  #p2 .tabs{margin:0 -10px;padding:2px 10px}#p2 .tabs button{height:38px;min-height:38px;padding:0 13px;font-size:13.5px}
+  #p2 .excel-alat{gap:6px;margin-bottom:8px}#p2 .add{height:44px;min-height:44px}
+  #p2 .jenis .sw{min-height:44px;font-size:14px}#p2 .jenis small{font-size:12px}
+  #p2 .tr{gap:6px;padding:8px 0;border:0;border-top:1px solid var(--hair);border-radius:0;background:none;margin:0}
+  #p2 .satu .tr{padding:3px 0;border:0;grid-template-columns:minmax(0,1fr) 44px}#p2 .satu .tr .del{width:44px;height:44px;min-height:44px}
+  #p2 .tr label{font-size:12px;color:var(--mut)}#p2 .tr label input,#p2 .tr label select{margin-top:2px}
+  #p2 .tr .kolom{font-size:12px;font-weight:500;color:var(--mut)}#p2 .tr .pilihan{margin-top:2px}#p2 .tr .pilihan button{min-height:40px;font-size:13px;border-radius:11px}#p2 .tr .pilihan em{min-height:24px}
+  /* baris user: nama dan hapus sebaris, peran dan plant sebaris */
+  #p2 .tr:has(.kolom) .no{display:none}#p2 .tr:has(.kolom){grid-template-columns:minmax(0,1fr) minmax(0,1fr) 44px}
+  #p2 .tr:has(.kolom) label:nth-of-type(1){grid-column:1/3;grid-row:1}#p2 .tr:has(.kolom) .del{grid-column:3;grid-row:1;align-self:end}
+  #p2 .tr:has(.kolom) label:nth-of-type(n+2){grid-column:auto;grid-row:2}#p2 .tr:has(.kolom) label:nth-of-type(3){grid-column:2/4}
+  .simpan{margin-top:8px}.go{margin-top:8px}.bar .save,.go,.act .ok{min-height:44px}
+  .lembarakun{gap:8px;padding:14px 14px 12px}.profil i{width:42px;height:42px;line-height:42px;font-size:17px}.profil b{font-size:16px}.profil small{font-size:13px}.lembarakun :is(button,select){min-height:46px;font-size:14.5px}
+  #qa .saring{gap:6px}#qa .tbl tr>*{padding-top:4px;padding-bottom:4px;height:36px;font-size:13px}
+  #qa .tbl tr>:first-child{padding:4px 10px}
+}
+dialog.detail dl{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 16px;margin:8px 0}
+dialog.detail dl div{display:block;padding:5px 0;font-size:13.5px;line-height:1.35}dialog.detail dt{font-size:12px}
+dialog.detail>p{margin:4px 0;font-size:13px;color:var(--mut)}
+@media(min-width:900px){
+  body{--side:176px;font-size:13.5px}body:has(nav[hidden]){--side:0px}
+  header{padding:8px 20px}header h1{font-size:16px}header #ctx{font-size:12.5px}
+  header :is(select,button){min-height:36px;height:36px;padding-top:0;padding-bottom:0}
+  nav{padding:0 8px 8px;gap:2px}nav::before{padding:16px 10px 14px;font-size:15px}nav button{min-height:38px;padding:6px 10px;font-size:13.5px}nav svg{width:20px;height:20px}
+  main{padding:12px 20px 24px}
+  /* input: dua kolom */
+  #p0{max-width:920px}.appsheet .kertas{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px;padding:4px 18px}
+  .appsheet .baris{padding:9px 0}.appsheet .lb{margin-bottom:4px}
+  .appsheet :is(input:not([type=file]),.fld),.appsheet .seg button,.appsheet .qty button,.appsheet label.cam{min-height:38px;height:38px;padding-top:0;padding-bottom:0;font-size:13.5px}
+  .appsheet .seg{gap:6px}.appsheet .seg button.on::before{content:none}.appsheet .baris>label:only-child{margin:0}.appsheet .baris>label input{margin-top:4px}
+  #p0.appsheet .bar{margin-top:10px;padding:8px 10px;bottom:10px}#p0.appsheet .bar button{min-height:38px}
+  /* data: cari dan saringan satu baris bila cukup */
+  #p1{gap:8px}#p1>#q{flex:1 1 200px;max-width:260px;height:36px;min-height:36px;padding:0 14px}
+  #p1>.saring{flex:999 1 0;flex-wrap:wrap;gap:6px;justify-content:flex-end}#p1>.saring>*{height:36px;min-height:36px;padding-top:0;padding-bottom:0;font-size:13px;max-width:170px}
+  #p1 .lembar .alat{padding:4px 6px}#p1 .lembar .alat button{min-height:32px;padding:0 12px;font-size:13px}
+  #p1 .lembar .tbl table{font-size:13px}#p1 .lembar .tbl tr>*,#p1 .lembar .tbl thead th{height:32px;padding-top:2px;padding-bottom:2px}
+  #p1 .lembar .tbl thead th{padding:0}#p1 .lembar .tbl thead button{min-height:34px;font-size:12.5px}#p1 .lembar .tbl tbody th label{min-height:31px}
+  #p1 .lembar .tbl .badge{padding:1px 8px;font-size:12px}.lembar .tbl{max-height:calc(100dvh - 170px)}
+  .hal button,.hal select{min-height:36px}#p1 summary{padding:6px 0}
+  dialog.detail{width:400px;padding:12px 18px}dialog.detail .hd h3{padding:6px 0;font-size:16px}dialog.detail .hd h3::before{display:none}
+  dialog.detail :is(.act,.aksi) button,dialog.detail .hd button{min-height:38px;font-size:13.5px}dialog.detail>input{min-height:38px;margin-top:8px}dialog.detail .act{margin-top:8px}
+  dialog.detail .ringkas{gap:6px;margin:8px 0}.ringkas div{padding:6px 10px}.ringkas b{font-size:14px}
+  /* setting */
+  #p2 input:not([type=checkbox]),#p2 select,#p2 .pilihplant button,#p2 .tambahplant button{height:36px;min-height:36px;padding-top:0;padding-bottom:0;font-size:13.5px;border-radius:9px}
+  #p2 .card{padding:12px 16px;border-radius:14px}#p2 .card.siap{padding:6px 16px;margin-bottom:8px}#p2 .ch{margin-bottom:8px}#p2 .ch b{font-size:15px}
+  .siap ul{margin-top:2px;display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:0 28px}.siap li{padding:3px 0;font-size:13px}.siap li button{min-height:30px;padding:0 10px;font-size:13px}
+  #p2 .tabs button{height:34px;min-height:34px;font-size:13.5px}
+  #p2 .excel-alat{grid-template-columns:140px 140px;margin-top:-44px}#p2 .card:has(.excel-alat) .ch{min-height:36px;padding-right:300px}
+  #p2 .excel-alat button,#p2 .excel-alat label{height:36px;min-height:36px;font-size:13px;border-radius:9px}
+  #p2 .add{height:36px;min-height:36px;font-size:13px}#p2 .jenis{grid-template-columns:repeat(3,minmax(0,1fr));column-gap:24px}#p2 .jenis .sw{min-height:40px;font-size:13.5px}#p2 .jenis small{font-size:12px}
+  #p2 .tr,#p2 .satu .tr{margin-bottom:5px;grid-template-columns:var(--kolom) 36px}#p2 .tr .del,#p2 .satu .tr .del{width:36px;height:36px;min-height:36px;border-radius:9px}
+  #p2 .tr label{font-size:12.5px}
+  #p2 .tr:has(.kolom){grid-template-columns:minmax(0,1.1fr) 118px minmax(0,1fr) 292px 36px;padding:0;border:0;margin-bottom:5px}
+  #p2 .tr .kolom{grid-column:4}#p2 .tr .kolom>span{position:absolute;width:1px;height:1px;overflow:hidden;clip-path:inset(50%)}
+  #p2 .tr .pilihan{flex-wrap:nowrap;gap:4px}#p2 .tr .pilihan button{min-height:36px;padding:0 10px;font-size:13px;border-radius:9px}#p2 .tr .pilihan em{min-height:36px}
+  #p2 .itemtabel .tr{grid-template-columns:repeat(12,minmax(0,1fr)) 36px;padding-bottom:8px;margin-bottom:8px}
+  .go,.act .ok{min-height:40px}.simpan{margin-top:8px}
+}

@@ -1826,7 +1826,7 @@ function eksekutif(rows, hanyaKartu){
   }).join('');
 
   var wadah = document.getElementById('content').clientWidth || window.innerWidth;
-  var W = Math.max(300, Math.min(1200, wadah - 40)), tinggi = hanyaKartu ? 84 : 104, H = tinggi * 3 + 28;
+  var W = Math.max(300, Math.min(1200, wadah - 40)), tinggi = hanyaKartu ? 78 : 84, H = tinggi * 3 + 28;
   var kolom = (W - 8) / (label.length || 1), lebar = Math.min(48, kolom * 0.62);
   var svg = '<svg viewBox="0 0 ' + W + ' ' + H + '" width="100%" role="group" aria-label="Jumlah, tonase, dan nilai per bulan">';
   seri.forEach(function(s, j){
@@ -1843,9 +1843,9 @@ function eksekutif(rows, hanyaKartu){
         + (j === 2 ? s.fmt(x).replace('Rp ', '') : s.fmt(x)) + '</text>';
     });
   });
-  var lompati = Math.ceil(56 / kolom);
+  var lompati = Math.ceil(64 / kolom);
   label.forEach(function(l, i){
-    if ((label.length - 1 - i) % lompati === 0) svg += '<text x="' + Math.min(4 + kolom * i + kolom / 2, W - 24) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#44524f">' + esc(l) + '</text>';
+    if ((label.length - 1 - i) % lompati === 0) svg += '<text x="' + Math.min(4 + kolom * i + kolom / 2, W - 28) + '" y="' + (H - 8) + '" text-anchor="middle" fill="#44524f">' + esc(l) + '</text>';
   });
 
   var kartuAngka = '<div class="card eks"><div class="eks__kepala">' + angka + '</div>' + svg + '</svg></div>';
@@ -2912,6 +2912,52 @@ body.manajer .grid--2{gap:16px;align-items:start}
 .mgr__sorot em{font-style:normal;font-size:14px;color:#44524f}
 .mgr__tukar{align-self:center;min-height:48px;padding:0 24px;font-weight:600;margin:0 0 12px}
 @media(max-width:760px){.mgr__tiga{grid-template-columns:1fr;gap:8px}body.manajer #content{gap:12px}}
+</style>
+<style>
+/* ===== Compact (mode TV tidak diubah) ===== */
+body:not(.satu-layar){font-size:13.5px}
+body:not(.satu-layar) .bagian{margin:14px 0 8px}
+body:not(.satu-layar) .bagian h2{font-size:16px}
+body:not(.satu-layar) :is(.card,.insight){padding:12px 14px}
+body:not(.satu-layar) .card__title{font-size:14.5px}
+body:not(.satu-layar) :is(th,td){padding-top:5px;padding-bottom:5px}
+body:not(.satu-layar) .insight li{padding:5px 0;font-size:13.5px}
+body:not(.satu-layar) .alert{margin:8px 0;padding:6px 12px;font-size:12.5px;line-height:1.45}
+body:not(.satu-layar) .eks__kepala{gap:8px 14px;margin-bottom:6px}
+body:not(.satu-layar) .eks__angka{padding-top:6px}
+body:not(.satu-layar) .eks__angka b{margin:0;font-size:22px;line-height:1.25}
+body:not(.satu-layar) .eks__angka :is(span,em){font-size:12.5px}
+body:not(.satu-layar) .eks__angka b span{font-size:inherit}
+body:not(.satu-layar) .grid,body:not(.satu-layar) .grid--2{gap:10px}
+body.manajer:not(.satu-layar) #content{gap:10px}
+body:not(.satu-layar) .mgr__tiga{gap:8px}
+body:not(.satu-layar) .mgr__sorot{padding:10px 12px}
+body:not(.satu-layar) .mgr__sorot b{margin:2px 0;font-size:15px}
+body:not(.satu-layar) .mgr__sorot em{font-size:12.5px}
+body:not(.satu-layar) .mgr__tukar{min-height:44px;margin-bottom:8px}
+@media screen and (min-width:721px){
+  body:not(.satu-layar) .main{padding-top:8px}
+  body:not(.satu-layar) .hero{padding:0 0 6px;align-items:center}
+  body:not(.satu-layar) .hero__aksi .btn{min-height:32px!important;height:32px;padding:0 12px;font-size:13px}
+  body:not(.satu-layar) .toolbar__baris{padding-top:6px;padding-bottom:6px}
+  body:not(.satu-layar) .filterbar .dd__tombol{min-height:32px!important;height:32px;padding:0 9px;font-size:12.5px}
+  body:not(.satu-layar) .filterbar{gap:5px}
+  body:not(.satu-layar) .seg button{min-height:30px}
+}
+@media screen and (max-width:720px){
+  body:not(.satu-layar) .hp-filter{min-height:44px;padding:0 12px;font-size:13.5px}
+  body:not(.satu-layar) .bagian{padding:10px 12px 6px;margin:0}
+  body:not(.satu-layar) .bagian h2{font-size:15px}
+  body:not(.satu-layar) :is(.card,.insight){padding:10px 12px;margin-bottom:6px}
+  body:not(.satu-layar) .eks__kepala{display:grid;grid-template-columns:repeat(3,auto);justify-content:space-between;gap:0 10px}
+  body:not(.satu-layar) .eks__angka{grid-column:auto;min-width:0}
+  body:not(.satu-layar) .eks__angka b{font-size:clamp(14px,4.3vw,18px);white-space:nowrap}
+  body:not(.satu-layar) .eks__angka b small{font-size:11px}
+  body:not(.satu-layar) .eks__angka :is(span,em){font-size:12px}
+  body:not(.satu-layar) .eks__angka b span{font-size:inherit}
+  body:not(.satu-layar) .hero{padding:8px 12px}
+  body:not(.satu-layar) .mgr__tiga{gap:6px}
+}
 </style>
 <dialog id="rinci" aria-labelledby="rinciJudul"></dialog>
 <script>

@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: **Tampilan compact** di semua layar: form berlabel samping (desktop dua kolom), daftar temuan dua baris rapat, rincian dua kolom, Setting dan Dashboard lebih padat. Tombol utama di HP tetap minimal 44 px.
+
 - 2026-12-27: Master item dan jenis defect kini diambil **otomatis** dari Google Sheet (tiap 5 menit saat aplikasi dipakai). Login, user, dan setelan lain tetap di Supabase. Inputan yang gagal terkirim ke Sheet ikut disusulkan.
 
 - 2026-12-27: **Desain ulang tampilan HP**: navigasi melayang dengan tombol Input di tengah, menu Akun, temuan tampil sebagai kartu (tabel tetap bisa dipilih), status sebagai chip, saringan dilipat, rincian menampilkan ringkasan dan foto lebih dulu. Tampilan desktop tetap.

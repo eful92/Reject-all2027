@@ -118,6 +118,11 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         <button type="button" className="tombolsaring" aria-expanded={panel} aria-controls="panelsaring" aria-label={`Filter${jumlahSaring ? `, ${jumlahSaring} aktif` : ''}`} onClick={() => setPanel(!panel)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{!!jumlahSaring && <i>{jumlahSaring}</i>}
         </button>
+        <div className="bentuk">
+          <button type="button" title={kartu ? 'Tampilkan tabel' : 'Tampilkan kartu'} onClick={() => gantiBentuk(kartu ? 'tabel' : 'kartu')}>
+            <svg viewBox="0 0 24 24" aria-hidden="true"><path d={kartu ? 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14' : 'M4 5h16v5H4zM4 14h16v5H4z'} /></svg><span>{kartu ? 'Tabel' : 'Kartu'}</span>
+          </button>
+        </div>
         <div className="statuschip" role="group" aria-label="Status temuan">
           {statusAda.map(n => <button type="button" key={n} aria-pressed={filter === n} onClick={() => { setFilter(n); setHal(0); }}>{n} <span>{fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)}</span></button>)}
         </div>
@@ -134,10 +139,6 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
       </div>
       {xm && <p role="status" className="note">{xm}</p>}
       <div id="list">
-        {hp && !!records.length && <div className="bentuk">
-          <span>{fmt(list.length)} temuan</span>
-          <div role="group" aria-label="Bentuk tampilan">{(['kartu', 'tabel'] as const).map(v => <button type="button" key={v} aria-pressed={bentuk === v} onClick={() => gantiBentuk(v)}>{v === 'kartu' ? 'Kartu' : 'Tabel'}</button>)}</div>
-        </div>}
         {kartu ? <Kartu rows={tampil} pilih={kelola(user) ? pilih : undefined} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} /> : <Tabel rows={tampil} semua={list} dasar={perStatus} awal={p * ukuran} urut={urut} onUrut={u => { setUrut(u); setHal(0); }} saring={saring} onSaring={v => { setSaring(v); setHal(0); }}
           pilih={pilih} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} tampak={tampak} onTampak={gantiTampak} />}
         {list.length > 25 && (
