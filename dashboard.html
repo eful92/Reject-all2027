@@ -1586,11 +1586,13 @@ function pisahBox(rows, items, kunci){
 
 /* ---- 3.5.2 Pareto ---- */
 /** lebar: bidang gambar lebih kecil untuk kartu sempit, supaya tulisannya tetap terbaca. */
-function grafikPareto(items, lebar0){
+/** Hanya n batang teratas yang digambar, tetapi garis kumulatif dihitung dari seluruh data. */
+function grafikPareto(items, lebar0, batas){
+  var jml = total(items, function(x){ return x.v; }) || 1;
+  items = items.slice(0, batas || 8);
   var W = Math.min(lebar0 || 9999, lebarGrafik()), H = 320, L = 58, R = 44, T = 18, B = 86;
   var x0 = L, x1 = W - R, y0 = T, y1 = H - B;
   var n = items.length || 1, lebar = (x1 - x0) / n, bw = Math.min(34, lebar * 0.6);
-  var jml = total(items, function(x){ return x.v; }) || 1;
   var sk = skala(items.length ? items[0].v : 1);
   var id = uid(), kum = 0, pts = [], angka = '';
 
@@ -1815,7 +1817,7 @@ function layarPenuh(rows, years, banyakTahun) {
         ? kartu('Perbandingan Plant', '', daftarBatang(kelompok(rows, 'plant', M().get)), '')
         : kartu('Kategori Reject', '', donat(rows, 'kat'), ''))
     + kartu('Asal Reject', '', donat(rows, 'asal'), '')
-    + kartu('Reject per Area Rak', '', daftarBatang(perArea(rows).slice(0, 8).map(function(a){ return { k:a.nama, v:a.q }; })), '')
+    + (rows.some(function(r){ return r.area; }) ? kartu('Pareto per Area', '', paretoArea(rows), '') : kartu('Pareto per Area', '', '<p class="area__info">Belum ada temuan dengan Asal rak.</p>', ''))
     + kartu('8 Item Terbanyak', '', daftarBatang(kelompok(rows, 'item', M().get).slice(0, 8)), '')
     + pojok;
 
@@ -1889,7 +1891,7 @@ function dashboardQA(rows){
     + '<div class="grid grid--2">' + kartu('Pareto Defect Produksi', '', paretoDefect(rows), LEGENDA_PARETO(rows)) + kartu('Pareto Item', '', paretoKolom(rows, 'item'), LEGENDA_PARETO(rows)) + '</div>'
     + (PLANT === 'semua' && daftarPlant().length > 1 ? kartuTren('Tren per Plant', '', rows, grupKunci(rows, function(r){ return r.plant; }), 'Plant') : '')
     + '<div class="grid grid--2">' + grafikTrenQA('Tren per Week', perMinggu) + grafikTrenQA('Tren per Bulan', perBln) + '</div>'
-    + kartuArea(rows) + trenArea(rows)
+    + kartuArea(rows) + blokParetoLokasi(rows) + trenArea(rows)
     + '<div class="grid grid--2">'
     +   peringkat('Warna Coretan', 'Coretan', rows, function(r){ return r.warna; }, 10)
     +   peringkat('Top 10 Item', 'Item', rows, function(r){ return r.item; }, 10)
@@ -2006,7 +2008,7 @@ function blokAntarSite(rows){
   if (!antar.length) return '';
   return '<div class="grid grid--3 antar">'
     + kartu('Antar Site: Pareto Plant Pengirim', num(total(antar, function(r){ return r.qty; })) + ' ' + sat(antar) + ' reject dari kiriman plant lain, '
-        + rupiahRingkas(total(antar, function(r){ return r.rp; })) + '.', grafikPareto(pengirimAntar(antar, M().get).slice(0, 8), 400), '')
+        + rupiahRingkas(total(antar, function(r){ return r.rp; })) + '.', grafikPareto(pengirimAntar(antar, M().get), 400), '')
     + kartu('Antar Site: Pareto Jenis Defect', 'Defect pada barang kiriman antar plant.', paretoDefect(antar, 6, 400), '')
     + kartuAntarSite(rows)
     + '</div>';
@@ -2017,11 +2019,28 @@ function LEGENDA_PARETO(rows){
 function LEGENDA_TREN(rows, warna){
   return legenda((sat(rows) === 'btg/bx' ? [{ c:warna, n:'BTG' }, { c:WARNA_BX, n:'BX' }] : [{ c:warna, n:sat(rows).toUpperCase() }]).concat([{ c:'#A9762A', n:'Nilai (Rp)' }]));
 }
-function paretoDefect(rows, n, W){ return grafikPareto(pisahBox(rows, kelompokDefect(rows, M().get), kunciDefect).slice(0, n || 8), W); }
-function paretoKolom(rows, key, n, W){ return grafikPareto(pisahBox(rows, kelompok(rows, key, M().get), function(r){ return r[key]; }).slice(0, n || 8), W); }
+function paretoDefect(rows, n, W){ return grafikPareto(pisahBox(rows, kelompokDefect(rows, M().get), kunciDefect), W, n); }
+function paretoKolom(rows, key, n, W){ return grafikPareto(pisahBox(rows, kelompok(rows, key, M().get), function(r){ return r[key]; }), W, n); }
+function paretoArea(rows){ return grafikPareto(perArea(rows).map(function(a){ return { k:a.nama.replace(/^Area (.+ \u00b7 )/, '$1'), v:total(a.rows, M().get) }; }).sort(function(a, b){ return b.v - a.v; }), 360, 6); }
+/** Pareto lokasi: per area (huruf depan rak) dan per rak. Temuan tanpa Asal rak tidak ikut. */
+function blokParetoLokasi(rows){
+  var isi = rows.filter(function(r){ return r.area; });
+  if (!isi.length) return '';
+  var banyak = PLANT === 'semua' && daftarPlant().length > 1, get = M().get;
+  var gambar = function(judul, awalan, kunci){
+    var p = {}, k = function(r){ return (banyak ? '' : awalan) + kunci(r) + (banyak ? ' \u00b7 ' + r.plant.replace(/^Plant /, '') : ''); };
+    isi.forEach(function(r){ var x = k(r); p[x] = (p[x] || 0) + (+get(r) || 0); });
+    var daftar = pisahBox(isi, Object.keys(p).map(function(x){ return { k:x, v:p[x] }; }).sort(function(a, b){ return b.v - a.v; }), k);
+    var jml = total(daftar, function(x){ return x.v; }), kum = 0, n = 0;
+    while (n < daftar.length && kum < jml * 0.8) kum += daftar[n++].v;
+    return kartu(judul, jml ? num(n) + ' dari ' + num(daftar.length) + ' ' + (awalan ? 'area' : 'rak') + ' menyumbang ' + num(persen(kum, jml), 1) + '% reject.' : '', grafikPareto(daftar), LEGENDA_PARETO(isi));
+  };
+  return '<div class="grid grid--2 paretolokasi">' + gambar('Pareto per Area', 'Area ', function(r){ return r.area; }) + gambar('Pareto per Rak', '', function(r){ return String(r.rak).trim().toUpperCase(); }) + '</div>';
+}
 function dashboardUtama(rows, years, banyakTahun){
   return '<div class="utama">' + blokKPI(rows, banyakTahun)
     + kartuArea(rows)
+    + blokParetoLokasi(rows)
     + trenArea(rows)
     + blokSorotan(rows, banyakTahun)
     + '<div class="grid grid--2">'
