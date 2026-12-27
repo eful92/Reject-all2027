@@ -419,7 +419,7 @@ body.satu-layar .insight ul{grid-auto-flow:column;grid-auto-columns:1fr;gap:clam
 body.satu-layar .insight li{font-size:clamp(10px,.46vw,20px)}
 
 body.satu-layar .layar{display:grid;gap:clamp(8px,.48vw,20px);min-height:0}
-body.satu-layar .layar--atas{grid-template-columns:1.55fr 1fr}
+body.satu-layar .layar--atas{grid-template-columns:1.2fr 1fr 1fr}
 body.satu-layar .layar--bawah{grid-template-columns:1fr 1fr .9fr 1.1fr 1.3fr}
 body.satu-layar .card{display:flex;flex-direction:column;min-height:0;
   padding:clamp(9px,.5vw,22px) clamp(11px,.6vw,26px)}
@@ -1778,9 +1778,8 @@ document.addEventListener('keydown', function (e) {
 function layarPenuh(rows, years, banyakTahun) {
   var atas = kartu('Tren ' + M().nama + ' per Bulan', '', grafikTrenBulanan(rows),
         legenda([{ c: '#314745', n: M().nama }, { c: '#A9762A', n: 'Nilai (Rp)' }]))
-    + kartu('Jenis Defect Terbanyak', '',
-        grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)),
-        legenda([{ c: '#8C3B34', n: M().nama }, { c: '#4F6F52', n: 'Kumulatif %' }]));
+    + kartu('Pareto Jenis Defect', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), LEGENDA_PARETO())
+    + kartu('Pareto Jenis Handling', '', grafikPareto(kelompok(rows, 'kat', M().get).slice(0, 8)), LEGENDA_PARETO());
 
   var pojok;
   if (banyakTahun) {
@@ -1903,19 +1902,22 @@ function kartuArea(rows){
     + (semua > ada ? '<p class="area__info">' + num(semua - ada) + ' ' + sat() + ' tanpa lokasi rak (mis. Antar Site) tidak masuk peta.</p>' : ''), '');
 }
 /* ---- Tampilan utama: isi mode TV, disusun mengalir untuk HP dan desktop ---- */
+function LEGENDA_PARETO(){ return legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]); }
 function dashboardUtama(rows, years, banyakTahun){
   return '<div class="utama">' + blokKPI(rows, banyakTahun)
     + kartuArea(rows)
     + blokSorotan(rows, banyakTahun)
     + '<div class="grid grid--2">'
+    +   kartu('Pareto Jenis Defect', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), LEGENDA_PARETO())
+    +   kartu('Pareto Jenis Handling', '', grafikPareto(kelompok(rows, 'kat', M().get).slice(0, 8)), LEGENDA_PARETO())
+    + '</div><div class="grid grid--2">'
     +   kartu('Tren per Bulan', '', grafikTrenBulanan(rows), legenda([{ c:'#213a37', n:M().nama }, { c:'#A9762A', n:'Nilai (Rp)' }]))
-    +   kartu('Jenis Defect Terbanyak', '', grafikPareto(kelompokDefect(rows, M().get).slice(0, 8)), legenda([{ c:'#8C3B34', n:M().nama }, { c:'#4F6F52', n:'Kumulatif %' }]))
-    + '</div><div class="grid grid--3">'
-    +   (PLANT === 'semua' && daftarPlant().length > 1 ? kartu('Perbandingan Plant', '', daftarBatang(kelompok(rows, 'plant', M().get)), '') : kartu('Kategori Reject', '', daftarBatang(kelompok(rows, 'kat', M().get).slice(0, 6)), ''))
-    +   kartu('Asal Reject', '', donat(rows, 'asal'), '')
     +   (banyakTahun ? kartu('Perbandingan Tahun', '', grafikKelompok(BLN.slice(1), years.map(function(y, i){
           return { nama:String(y), warna:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], data:BLN.slice(1).map(function(_, b){ return total(rows.filter(function(r){ return r.thn === y && r.bln === b + 1; }), M().get); }) };
         })), legenda(years.map(function(y, i){ return { c:i === years.length - 1 ? '#213a37' : PALETTE[2 + i], n:String(y) }; }))) : kartuAsal(rows))
+    + '</div><div class="grid grid--2">'
+    +   (PLANT === 'semua' && daftarPlant().length > 1 ? kartu('Perbandingan Plant', '', daftarBatang(kelompok(rows, 'plant', M().get)), '') : '')
+    +   kartu('Asal Reject', '', donat(rows, 'asal'), '')
     + '</div><div class="grid grid--2">'
     +   peringkat('10 Item Kerugian Terbesar', 'Item', rows, function(r){ return r.item; }, 10)
     +   peringkat('Per Defect', 'Defect', rows, kunciDefect, 10)
@@ -2429,6 +2431,12 @@ function blokSorotan(rows, banyakTahun){
   }
   var ga = kelompok(rows.filter(function(r){ return r.area; }), 'area', function(r){ return r.qty; });
   var gk = kelompok(rows, 'kat',  function(r){ return r.qty; });
+  if (gk.length > 1) {
+    var kum = 0, n80 = 0;
+    while (n80 < gk.length && kum < q * .8) kum += gk[n80++].v;
+    poin.push(['#8C3B34', 'Jenis handling terbanyak <b>' + esc(gk[0].k) + '</b> (' + num(persen(gk[0].v, q), 1) + '%). '
+      + (n80 < gk.length ? '<b>' + n80 + ' dari ' + gk.length + '</b> jenis handling menutup ' + num(persen(kum, q), 1) + '% reject.' : 'Sebarannya merata, tidak ada yang dominan.')]);
+  }
   if (ga.length && gk.length) {
     poin.push(['#A9762A', 'Lokasi terbanyak <b>Area ' + esc(ga[0].k) + '</b> ('
       + num(persen(ga[0].v, q), 1) + '%), didominasi kategori <b>' + esc(gk[0].k) + '</b>.']);
@@ -2923,7 +2931,7 @@ body:not(.satu-layar) .utama .donut{gap:12px}
 .area--gelap{color:#fff}.area[aria-pressed=true]{outline:3px solid #a9762a;outline-offset:1px}
 .area__info{margin:6px 0 0;font-size:12px;color:var(--muted)}
 @media screen and (min-width:721px){
-  body:not(.satu-layar) .utama .grid--3{grid-template-columns:1fr 1fr 1.4fr}
+  body:not(.satu-layar) .utama .grid--2>.card:only-child{grid-column:1/-1}
   body:not(.satu-layar) .utama .kpis{grid-template-columns:repeat(auto-fit,minmax(0,1fr));grid-auto-flow:column;margin:0}
   body:not(.satu-layar) .utama .kpis>.kpi:first-child{grid-column:auto}
 }

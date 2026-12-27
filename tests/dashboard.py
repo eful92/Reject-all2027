@@ -66,7 +66,7 @@ with sync_playwright() as p:
     # area = huruf depan rak
     for rak, area in (('A1-B1', 'A'), ('b2', 'B'), ('CONTOH Rak CBT A-01', 'A'), ('Rak C-03', 'C'), ('LA D1', 'D'), ('LA-01', 'L'), ('12-3', ''), ('', '')):
         assert ev('r=>areaRak(r)', rak) == area, rak
-    for judul in ('Item Kerugian', 'Per Defect'):
+    for judul in ('Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak'):
         expect(pg.locator('#content')).to_contain_text(judul)
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)

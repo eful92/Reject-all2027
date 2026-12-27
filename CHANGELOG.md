@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-28: Dashboard dan mode TV: **Pareto Jenis Handling** (category defect) berdampingan dengan pareto defect, dan masuk catatan otomatis.
+
 - 2026-12-27: **Tanpa validasi**: temuan langsung sah begitu disimpan; Tolak/Validasi dan kolom Status dihapus. Temuan lama yang masih menunggu otomatis menjadi sah. Edit dan hapus oleh SPV/Admin tetap ada dan tercatat di riwayat.
 - 2026-12-27: **Dashboard memakai isi mode TV** untuk semua peran: KPI, catatan otomatis, tren, pareto defect, perbandingan. Tabel rinci dibuka lewat tombol.
 - 2026-12-27: **Reject per lokasi**: area = huruf depan rak (`A1-B1` → Area A). Ada peta area di dashboard dan mode TV, chip area di Data, dan kolom Area di tabel dan Excel.
