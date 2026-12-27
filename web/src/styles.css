@@ -605,3 +605,12 @@ dialog.menukolom::backdrop{background:#10201d26}
 @media(min-width:900px){dialog.menukolom:not(.atur){margin:0;position:fixed;left:var(--x);top:var(--y)}
   #p1 .lembar .tbl tbody .nama,#p1 .lembar .tbl tfoot .nama,#p1 .lembar .tbl thead .nama{left:64px}
   .terpilih{bottom:12px}}
+
+/* daftar kesiapan di Setting */
+#p2 .card.siap{margin:0 0 12px;padding:12px 16px}
+.siap summary{cursor:pointer;min-height:28px;font-size:15px}
+.siap ul{list-style:none;margin:8px 0 0;padding:0}
+.siap li{display:flex;align-items:center;justify-content:space-between;gap:12px;padding:8px 0;border-top:1px solid var(--hair);font-size:14px}
+.siap li span{min-width:0}.siap li em{font-style:normal;color:var(--mut)}
+.siap li button{flex:none;min-height:34px;padding:0 14px;font-size:13.5px}
+#p2 .siap .add,#p2 .add.salin{margin:10px 0 0}#p2 .add.salin{margin:0 0 12px}

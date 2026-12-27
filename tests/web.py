@@ -433,6 +433,29 @@ with sync_playwright() as p:
             assert p6.evaluate('document.documentElement.scrollWidth <= innerWidth')
             ctx6.close()
 
+    if not ONLINE:
+        # daftar kesiapan: hapus data contoh dan salin item ke semua plant
+        ctx7, p7 = buka()
+        p7.select_option('#akun', 'Admin')
+        p7.locator('nav button', has_text='Setting').click()
+        siap = p7.locator('.card.siap')
+        expect(siap).to_contain_text('Nama PIC')
+        siap.get_by_role('button', name='Hapus data contoh').click()
+        siap.get_by_role('button', name='Ya, hapus').click()
+        expect(siap).to_contain_text('warna coretan belum diisi')
+        expect(siap.get_by_role('button', name='Hapus data contoh')).to_have_count(0)
+        p7.get_by_role('button', name='Buka: Plant Lemah Abang: warna coretan belum diisi (wajib di form)').click()
+        expect(p7.locator('select[aria-label=Plant]')).to_have_value('Plant Lemah Abang')
+        p7.locator('#mf .tabs button', has_text='Item').click()
+        p7.get_by_role('button', name='+ Tambah baris').click()
+        p7.locator('#mf .itemtabel .tr').last.locator('input').first.fill('ITEM SALIN')
+        p7.locator('button.salin').click()
+        p7.get_by_role('button', name='Ya, salin ke').click()
+        p7.select_option('select[aria-label=Plant]', 'Plant Ngoro')
+        expect(p7.locator('#mf .itemtabel')).to_contain_text('1')
+        assert 'ITEM SALIN' in [p7.locator('#mf .itemtabel .tr input').nth(i).input_value() for i in range(p7.locator('#mf .itemtabel .tr input').count())]
+        ctx7.close()
+
     assert not errs, errs
     b.close()
     print('LULUS', 'online' if ONLINE else 'lokal')

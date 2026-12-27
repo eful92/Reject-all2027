@@ -5,6 +5,7 @@ import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
 import { gabung, type Aturan } from '../impor';
 import Teknis from './Teknis';
+import { adaContoh, cekSiap, hapusContoh, salinItem } from '../siap';
 import { dariTabel, KELOMPOK_ITEM, keTabel, KOLOM_ITEM, lengkapiItem, sheetTabel, SUB_ITEM, subDari } from '../masterItem';
 
 const TAB = ['Jenis item', 'PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak'];
@@ -137,8 +138,11 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
   }, [master]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ada, setAda] = useState<string[]>();
   const cekAkun = () => { akunAda?.().then(setAda, () => setAda(undefined)); };
-  useEffect(() => { if (tab === 5) cekAkun(); }, [tab, master]); // eslint-disable-line react-hooks/exhaustive-deps
+  useEffect(() => { cekAkun(); }, [tab, master]); // eslint-disable-line react-hooks/exhaustive-deps
   const tanpaSandi = ada ? users(master).filter(u => !ada.includes(u.nama)).map(u => u.nama) : [];
+  const kurang = cekSiap(m, tanpaSandi);
+  const wajib = kurang.filter(k => !k.opsional).length;
+  const [yakin, setYakin] = useState<'' | 'contoh' | 'salin'>('');
   const d = m.plant[plant];
   const touch = (next: Master) => { setM(next); setDirty(true); setSm('Ada perubahan yang belum disimpan.'); };
   const cfg = (p: Partial<typeof d>) => touch({ ...m, plant: { ...m.plant, [plant]: { ...d, ...p } } });
@@ -151,6 +155,14 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
     setPlant(namaBaru);
     setBaru('');
     setTambah(false);
+  };
+
+  // perubahan massal: konfirmasi dua ketuk, lalu tabel dipasang ulang
+  const massalkan = (apa: 'contoh' | 'salin') => {
+    if (yakin !== apa) return setYakin(apa);
+    setYakin('');
+    touch(apa === 'contoh' ? hapusContoh(m) : salinItem(m, plant));
+    setVersi(v => v + 1);
   };
 
   async function simpan(isi = m) {
@@ -166,6 +178,20 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
     <section id="p2">
       <div id="mf">
         {user.peran === 'Teknisi' && <Teknis master={m} onMaster={async next => { setM(next); setVersi(v => v + 1); await simpan(next); }} />}
+        <details className="card siap" open={wajib > 0}>
+          <summary><b>{wajib ? `${wajib} hal perlu dibereskan` : 'Setelan wajib sudah lengkap'}</b></summary>
+          {kurang.length > 0 && (
+            <ul>
+              {kurang.map(k => (
+                <li key={k.teks} className={k.opsional ? 'opsional' : undefined}>
+                  <span>{k.teks}{k.opsional && <em> (boleh menyusul)</em>}</span>
+                  <button type="button" aria-label={'Buka: ' + k.teks} onClick={() => { if (k.plant) setPlant(k.plant); setTab(k.tab); document.querySelector('#mf .tabs')?.scrollIntoView({ block: 'start', behavior: 'smooth' }); }}>Buka</button>
+                </li>
+              ))}
+            </ul>
+          )}
+          {adaContoh(m) && <button type="button" className="add" onClick={() => massalkan('contoh')}>{yakin === 'contoh' ? 'Ya, hapus semua yang bertulisan CONTOH' : 'Hapus data contoh'}</button>}
+        </details>
         <div className="pilihplant">
           <select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{plantList(m).map(n => <option key={n}>{n}</option>)}</select>
           <button type="button" aria-expanded={tambah} onClick={() => setTambah(!tambah)}>{tambah ? 'Batal' : '+ Plant'}</button>
@@ -191,6 +217,9 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
         )}
         {tab === 1 && <Tabel key={key} judul="Daftar PIC" berkas={`pic ${plant}`} info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
         {tab === 2 && <Tabel key={key} judul="Warna coretan" berkas={`warna ${plant}`} info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
+        {tab === 3 && plantList(m).length > 1 && lines(d.item).length > 0 && (
+          <button type="button" className="add salin" onClick={() => massalkan('salin')}>{yakin === 'salin' ? `Ya, salin ke ${plantList(m).length - 1} plant lain` : `Salin ${lines(d.item).length.toLocaleString('id-ID')} item ${plant} ke semua plant`}</button>
+        )}
         {tab === 3 && <Tabel key={key} kelas="itemtabel" judul="Master item" berkas={`item ${plant}`}
           info={sheetTabel().length ? `Item dari sheet Master sudah tersedia. Tabel ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.` : `Daftar item untuk ${plant}. Isi lewat Import Excel.`}
           cols={[
