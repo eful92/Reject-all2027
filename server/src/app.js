@@ -7,6 +7,7 @@ import pg from 'pg';
 import { createClient } from 'redis';
 import { pgStore } from './store.js';
 import { kirimSheet } from './sheet.js';
+import { gabungMaster } from './master.js';
 
 const scrypt = promisify(scryptCb);
 const PAGE = 500;
@@ -14,6 +15,8 @@ const PAGE = 500;
 const TEKNISI = 'Teknisi';
 const kelola = u => u.peran === 'Admin' || u.peran === TEKNISI;
 const SCRIPT_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s\/[\w-]+\/exec$/;
+/** Jeda pengambilan master dari Sheet. */
+const JEDA_MASTER = 5 * 60_000;
 const TTL = 60 * 60 * 24 * 7;
 const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'];
 const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'];
@@ -127,6 +130,36 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     const row = (await pool.query('SELECT version, data FROM master WHERE id=1')).rows[0] || { version: 0, data: null };
     await redis.set('master', JSON.stringify(row), { EX: 30 });
     return row;
+  }
+  /** Item dan jenis defect dari Sheet masuk ke master. Versi hanya naik bila isinya berubah. */
+  async function ambilMaster(s, ms) {
+    const { master: item, defect } = await s({ aksi: 'master' }, ms);
+    const c = await pool.connect();
+    try {
+      await c.query('BEGIN');
+      const row = (await c.query('SELECT data FROM master WHERE id=1 FOR UPDATE')).rows[0];
+      need(row, 400, 'Setting belum pernah disimpan. Admin perlu menekan Simpan perubahan di Setting dulu.');
+      const lama = (await c.query("SELECT v FROM config WHERE k='itemSheet'")).rows[0]?.v;
+      const h = gabungMaster(row.data, item, defect, lama);
+      if (h.berubah) await c.query('UPDATE master SET version=version+1, data=$1 WHERE id=1', [h.master]);
+      await c.query("INSERT INTO config VALUES ('itemSheet',$1) ON CONFLICT (k) DO UPDATE SET v=$1", [JSON.stringify(h.nama)]);
+      await c.query('COMMIT');
+      if (h.berubah) await redis.del('master');
+      return { item: h.item, defect: h.defect, dilewati: h.dilewati, berubah: h.berubah };
+    } catch (e) { await c.query('ROLLBACK'); throw e; }
+    finally { c.release(); }
+  }
+  /** Dipicu sinkron rutin aplikasi: tiap 5 menit satu permintaan mengambil master dan menyusulkan inputan. Gagal = pakai yang ada. */
+  async function segarkan() {
+    try {
+      const s = await script();
+      if (!s) return;
+      const giliran = await pool.query(`INSERT INTO config VALUES ('masterCek', to_jsonb($1::bigint)) ON CONFLICT (k) DO UPDATE SET v=excluded.v
+        WHERE (config.v #>> '{}')::bigint <= $1::bigint - ${JEDA_MASTER} RETURNING k`, [Date.now()]);
+      if (!giliran.rowCount) return;
+      await ambilMaster(s, 8000);
+      await susul(5000);
+    } catch (e) { console.error('master sheet', e.message); }
   }
   /** Peran selalu diambil dari master terbaru, jadi user yang dihapus langsung kehilangan akses. */
   async function findUser(nama) {
@@ -249,6 +282,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
     ['GET', /^\/master$/, async (req, _, url) => {
       await auth(req);
+      if (!url.searchParams.has('segera')) await segarkan(); // login tidak menunggu Sheet
       const m = await master();
       return { version: m.version, master: +url.searchParams.get('have') === m.version ? null : m.data };
     }],
@@ -395,6 +429,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const lama = await config('url');
       await simpanConfig('url', url);
       if (lama !== url) await pool.query('UPDATE records SET sheet_rev=0'); // sheet baru diisi dari awal
+      await pool.query("DELETE FROM config WHERE k='masterCek'"); // master diambil pada sinkron berikutnya
       return { sheet: cek.sheet };
     }],
     ['POST', /^\/teknis\/kirim$/, async req => {
@@ -403,12 +438,11 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need(s, 400, 'Link Apps Script belum disimpan');
       return kirimSheet(pool, s, 15000);
     }],
-    ['GET', /^\/teknis\/master$/, async req => {
+    ['POST', /^\/teknis\/master$/, async req => {
       need((await auth(req)).peran === TEKNISI, 403, 'Khusus Teknisi');
       const s = await script();
       need(s, 400, 'Link Apps Script belum disimpan');
-      const { master: item, defect } = await s({ aksi: 'master' });
-      return { item, defect };
+      return ambilMaster(s, 15000);
     }],
   ];
 

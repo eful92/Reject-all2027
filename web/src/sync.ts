@@ -44,7 +44,7 @@ export async function login(nama: string, password: string) {
     await putKv('cacheOwner', s.nama);
   }
   await putKv('session', s);
-  await pullMaster().catch(() => {}); // HP baru langsung memakai konfigurasi server
+  await pullMaster(true).catch(() => {}); // HP baru langsung memakai konfigurasi server
   return s;
 }
 export async function logout() {
@@ -99,10 +99,10 @@ async function push(me: string) {
   }
 }
 
-async function pullMaster() {
+async function pullMaster(segera = false) {
   if ((await (await db).getAll('outbox')).some(o => o.t === 'master')) return; // perubahan lokal belum terkirim
   const have = (await getKv<number>('masterVersion')) || 0;
-  const body: { version: number; master: Master | null } = await (await api(`/master?have=${have}`)).json();
+  const body: { version: number; master: Master | null } = await (await api(`/master?have=${have}${segera ? '&segera=1' : ''}`)).json();
   if (body.master) { await putKv('master', normalizeMaster(body.master)); await putKv('masterVersion', body.version); }
 }
 

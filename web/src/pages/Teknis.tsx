@@ -2,12 +2,10 @@
 import { useState } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, ONLINE_MODE } from '../sync';
-import { dariSheet } from '../sheetMaster';
-import type { Master } from '../domain';
 
 type Info = { url: string; kunci: string; sumber: '' | 'aplikasi' | 'env'; menunggu: number };
 
-export default function Teknis({ master, onMaster }: { master: Master; onMaster: (m: Master) => Promise<void> }) {
+export default function Teknis({ onMaster }: { onMaster: () => void }) {
   const info = useQuery({ queryKey: ['teknis'], enabled: ONLINE_MODE, staleTime: 0, retry: 1, queryFn: async () => (await (await api('/teknis')).json()) as Info });
   const [url, setUrl] = useState<string>();
   const [pesan, setPesan] = useState({ teks: '', salah: false });
@@ -46,11 +44,10 @@ export default function Teknis({ master, onMaster }: { master: Master; onMaster:
     }
   });
   const ambil = () => jalan(async () => {
-    const { item, defect } = await (await api('/teknis/master')).json();
-    const h = dariSheet(master, item, defect);
-    if (!h.item && !h.defect) return 'Tidak ada perubahan. Periksa nama sheet Master dan Jenis_defect.';
-    await onMaster(h.master);
-    return `Master diperbarui: ${h.item} item berbeda dari bawaan, ${h.defect} jenis defect${h.dilewati ? `, ${h.dilewati} baris dengan jenis tidak dikenal dilewati` : ''}.`;
+    const h = await (await api('/teknis/master', { method: 'POST' })).json();
+    if (!h.item && !h.defect) return 'Sheet Master dan Jenis_defect kosong atau tidak ditemukan. Master tidak diubah.';
+    onMaster();
+    return `${h.berubah ? 'Master diperbarui' : 'Master sudah sama'}: ${h.item} item, ${h.defect} jenis defect${h.dilewati ? `, ${h.dilewati} baris dengan jenis tidak dikenal dilewati` : ''}.`;
   });
 
   const d = info.data;
@@ -67,7 +64,8 @@ export default function Teknis({ master, onMaster }: { master: Master; onMaster:
       </label>
       <button type="button" className="go" disabled={!d || sibuk || !(url ?? d.url)} onClick={simpan}>Tes dan simpan</button>
       {d?.sumber && <>
-        <button type="button" className="add" disabled={sibuk} onClick={ambil}>Ambil master dari Sheet</button>
+        <p>Master item dan jenis defect diambil otomatis dari Sheet tiap 5 menit saat aplikasi dipakai. Inputan tertulis otomatis ke sheet Data.</p>
+        <button type="button" className="add" disabled={sibuk} onClick={ambil}>Ambil master sekarang</button>
         <button type="button" className="add" disabled={sibuk || !d.menunggu} onClick={kirim}>Kirim data ke Sheet</button>
       </>}
       {pesan.teks && <p role="status" className={pesan.salah ? 'err' : ''}>{pesan.teks}</p>}

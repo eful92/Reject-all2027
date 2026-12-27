@@ -13,7 +13,7 @@ export type Field = (typeof K)[number];
 export type Form = Record<Exclude<Field, 'defect'>, string> & { defect: string[] };
 export type Rec = Record<Field, string> & { uid: string; id: number; oleh: string; status: Status; alasan?: string; log?: string[]; hasFoto?: boolean };
 export type PlantCfg = { pic: string; warna: string; item: string; rak?: string; jenis?: string[] };
-export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number; qa?: number };
+export type Master = { plant: Record<string, PlantCfg>; defect: string; kategori?: string; users?: string; antar?: number; katalog?: number; qa?: number; sheet?: number };
 export type User = { nama: string; peran: Role; plant: string; bagian?: string[] };
 
 export const lines = (s?: string) => (s || '').split('\n').map(x => x.trim()).filter(Boolean);

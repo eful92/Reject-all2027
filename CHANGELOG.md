@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: Master item dan jenis defect kini diambil **otomatis** dari Google Sheet (tiap 5 menit saat aplikasi dipakai). Login, user, dan setelan lain tetap di Supabase. Inputan yang gagal terkirim ke Sheet ikut disusulkan.
+
 - 2026-12-27: **Desain ulang tampilan HP**: navigasi melayang dengan tombol Input di tengah, menu Akun, temuan tampil sebagai kartu (tabel tetap bisa dipilih), status sebagai chip, saringan dilipat, rincian menampilkan ringkasan dan foto lebih dulu. Tampilan desktop tetap.
 
 - 2026-12-27: Perbaikan: data lama yang diunggah tidak lagi saling menimpa di Google Sheet (ID_Temuan sekarang unik); baris itu dikirim ulang otomatis. Server menolak qty yang bukan bilangan bulat positif saat edit. Perubahan `schema.sql` kini terpasang otomatis di Vercel.

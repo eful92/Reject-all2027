@@ -18,4 +18,4 @@ Dokumen lain: [ARCHITECTURE.md](ARCHITECTURE.md), [CHANGELOG.md](CHANGELOG.md), 
 
 ## Sambungan Google Sheet (mode online)
 
-Masuk sebagai **Teknisi** → Setting → salin script ke Google Sheet (Ekstensi → Apps Script) → Deploy → tempel link → Tes dan simpan. Inputan masuk ke sheet `Data`; master dibaca dari `Master` dan `Jenis_defect`.
+Masuk sebagai **Teknisi** → Setting → salin script ke Google Sheet (Ekstensi → Apps Script) → Deploy → tempel link → Tes dan simpan. Inputan masuk ke sheet `Data`; master item dan jenis defect diambil otomatis dari `Master` dan `Jenis_defect`. Login, user, dan setelan lain tetap di Supabase.

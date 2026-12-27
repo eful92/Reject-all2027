@@ -177,7 +177,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
   return (
     <section id="p2">
       <div id="mf">
-        {user.peran === 'Teknisi' && <Teknis master={m} onMaster={async next => { setM(next); setVersi(v => v + 1); await simpan(next); }} />}
+        {user.peran === 'Teknisi' && <Teknis onMaster={onSaved} />}
         <details className="card siap" open={wajib > 0}>
           <summary><b>{wajib ? `${wajib} hal perlu dibereskan` : 'Setelan wajib sudah lengkap'}</b></summary>
           {kurang.length > 0 && (
@@ -217,6 +217,7 @@ export default function Setting({ master, user, onSaved, setPassword, akunAda }:
         )}
         {tab === 1 && <Tabel key={key} judul="Daftar PIC" berkas={`pic ${plant}`} info={`Nama yang bisa dipilih di ${plant}.`} cols={[{ t: 'Nama PIC' }]} value={d.pic} onChange={v => cfg({ pic: v })} />}
         {tab === 2 && <Tabel key={key} judul="Warna coretan" berkas={`warna ${plant}`} info={`Standar coretan ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
+        {!!m.sheet && (tab === 3 || tab === 4) && <p className="darisheet" role="note"><b>Diatur di Google Sheet.</b> Ubah {tab === 3 ? 'item di tab Master' : 'jenis defect di tab Jenis_defect'}. Perubahan di sini untuk data yang sama akan tertimpa isi Sheet.</p>}
         {tab === 3 && plantList(m).length > 1 && lines(d.item).length > 0 && (
           <button type="button" className="add salin" onClick={() => massalkan('salin')}>{yakin === 'salin' ? `Ya, salin ke ${plantList(m).length - 1} plant lain` : `Salin ${lines(d.item).length.toLocaleString('id-ID')} item ${plant} ke semua plant`}</button>
         )}
