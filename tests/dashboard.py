@@ -1,5 +1,5 @@
 """Tes dashboard (mode pratinjau). Jalankan dari root repo: python3 tests/dashboard.py"""
-import pathlib
+import re, pathlib
 from playwright.sync_api import sync_playwright, expect
 
 URL = (pathlib.Path(__file__).resolve().parent.parent / 'Dashboard (1).html').as_uri()
@@ -63,18 +63,31 @@ with sync_playwright() as p:
         assert ev("perArea(terpilih()).reduce((n,a)=>n+a.q,0)") == ev("total(terpilih().filter(r=>r.area),r=>r.qty)")
         expect(pg.locator('#tigaRp')).to_have_text(rp)
     ev("setPlant('semua')")
+    ev("setProduk('')")
     # area = huruf depan rak
     for rak, area in (('A1-B1', 'A'), ('b2', 'B'), ('CONTOH Rak CBT A-01', 'A'), ('Rak C-03', 'C'), ('LA D1', 'D'), ('LA-01', 'L'), ('12-3', ''), ('', '')):
         assert ev('r=>areaRak(r)', rak) == area, rak
-    for judul in ('Pareto per Area', 'Pareto per Rak', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
+    for judul in ('Reject per Lokasi', 'Rak di area ini', 'Temuan terbaru', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
                   'Pareto Plant Pengirim', 'Antar Site: Pareto Jenis Defect', 'Rute Kirim', 'pengirim tertinggi'):
         expect(pg.locator('#content')).to_contain_text(judul)
     assert ev("pengirimAntar(barisAntar(terpilih()),r=>r.qty).reduce((n,x)=>n+x.v,0)") == ev("total(terpilih().filter(r=>r.asal==='Antar Site'),r=>r.qty)") > 0
     # garis kumulatif memakai seluruh data, bukan hanya batang yang tampil
     assert ev("grafikPareto([5,1,1,1,1,1].map((v,i)=>({k:'x'+i,v})),400,1)").count('Kumulatif 50,0%') == 1
-    kum = pg.locator('.paretolokasi .card').first.locator('circle title').last.text_content()
-    if ev("perArea(terpilih()).length") <= 8:
-        assert kum == 'Kumulatif 100%' or kum == 'Kumulatif 100,0%', kum
+    # peta lokasi: rak menjumlah ke area, area ke total; bulan dan ukuran mengubah isi
+    n = lambda q: [int(re.sub(r'\D', '', x) or 0) for x in pg.locator(q).all_inner_texts()]
+    pg.locator('.area').first.click()
+    assert sum(n('.lok__rak small')) == n('.area[aria-pressed=true] strong')[0] > 0
+    assert sum(n('.area strong')) == ev("total(terpilih().filter(r=>r.area),r=>r.qty)")
+    pg.locator('.lok__rak button').first.click()
+    expect(pg.locator('.lok__rinci h4')).to_contain_text('Rak ')
+    assert n('.lok__rak [aria-pressed=true] small') == n('.lok__angka div:first-child b')
+    pg.get_by_role('button', name='Seluruh area').click()
+    pg.locator('.lok__bln button').last.click()
+    assert sum(n('.area strong')) == ev("(()=>{const b=deretBulan(terpilih(),1)[0].i;return total(terpilih().filter(r=>r.area&&blnRow(r)===b),r=>r.qty)})()")
+    pg.locator('.lok__bulan').click()
+    pg.locator('.lok__alat button', has_text='Nilai').click()
+    expect(pg.locator('.area strong').first).to_contain_text('Rp')
+    pg.locator('.lok__alat button', has_text='Qty').click()
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
     hp.on('pageerror', lambda e: errs.append(str(e)))

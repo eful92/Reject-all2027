@@ -650,9 +650,11 @@ with sync_playwright() as p:
             peta = [angka(t) for t in d8.locator('.area strong').all_inner_texts()]
             assert sum(peta) + angka(d8.locator('.area__info').inner_text().split('tanpa')[0]) == semua, (peta, semua)
             d8.locator('.area', has_text='A').first.click()
-            expect(d8.locator('.area[aria-pressed=true]').first).to_be_visible()
+            expect(d8.locator('.area[aria-pressed=true]')).to_have_count(1)
+            d8.locator('.lok__saring').click()
+            expect(d8.locator('.lok__saring')).to_have_text('Hapus saringan Area A')
             assert angka(d8.locator('#tigaQty').inner_text()) < semua
-            d8.locator('.area[aria-pressed=true]').first.click()
+            d8.locator('.lok__saring').click()
             expect(d8.locator('#tigaQty')).to_have_text(f'{semua:,}'.replace(',', '.'))
             assert d8.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar'
             d8.get_by_role('button', name='Lihat tabel rinci').click()

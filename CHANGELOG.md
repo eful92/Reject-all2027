@@ -1,6 +1,6 @@
 # Changelog
 
-- 2026-12-28: Dashboard: **Pareto per Area** dan **Pareto per Rak** (utama, SPV QA, mode TV). Garis kumulatif semua pareto kini dihitung dari seluruh data, bukan hanya 8 batang teratas.
+- 2026-12-28: Dashboard: **Reject per Lokasi interaktif**. Ketuk area, rak, atau bulan; tampil qty, tonase, nilai, banding bulan lalu, penyebab, item, dan temuan terbaru. Garis kumulatif semua pareto kini dihitung dari seluruh data.
 - 2026-12-28: **Login PIC**: pilih plant, pilih nama, PIN 6 angka. PIN dibuat sekaligus oleh Admin. Batas 10 percobaan kini juga berlaku untuk kiriman serentak.
 - 2026-12-28: **Konfigurasi**: jenis item bisa ditambah dan dihapus; semua master dalam satu Excel; Google Sheet lewat tiga langkah dengan tab yang dibuat otomatis.
 - 2026-12-28: **Dashboard**: BTG, BX, tonase, dan qty tampil bersama tanpa filter; tren tiap area dibanding area lain dan bulan lalu; dashboard khusus SPV QA; Cetak / PDF dan Bagikan ringkasan ke WhatsApp.
