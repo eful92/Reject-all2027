@@ -36,7 +36,7 @@ async function body(req, max) {
   return Buffer.concat(chunks);
 }
 const json = async (req, max = 200_000) => {
-  try { return JSON.parse((await body(req, max)).toString() || '{}'); }
+  try { return JSON.parse((await body(req, max)).toString() || '{}') ?? {}; }
   catch (e) { throw e instanceof Fail ? e : new Fail(400, 'JSON tidak valid'); }
 };
 const imageType = b =>
@@ -78,7 +78,7 @@ export function driveClient(url, kunci) {
   };
 }
 
-/** migrate: true = jalankan schema.sql tiap start; 'sekali' = hanya bila database masih kosong (serverless). */
+/** migrate: true = jalankan schema.sql tiap start; 'sekali' = hanya bila database kosong atau schema.sql berubah (serverless). */
 export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey, polaScript = SCRIPT_URL }) {
   const driveEnv = driveClient(driveUrl, driveKey);
   // query_timeout (sisi klien) dipakai karena pooler Supabase tidak meneruskan statement_timeout
@@ -90,10 +90,13 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     redis.on('error', e => console.error('redis', e.message));
     await redis.connect();
   } else redis = pgStore(pool);
-  if (migrate === true || !(await pool.query("SELECT to_regclass('public.config') AS t")).rows[0].t) {
-    const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
+  const schema = await readFile(new URL('../schema.sql', import.meta.url), 'utf8');
+  const versi = createHash('sha256').update(schema).digest('hex');
+  const terpasang = async () => (await pool.query("SELECT to_regclass('public.config') AS t")).rows[0].t
+    && (await pool.query("SELECT v FROM config WHERE k='skema'")).rows[0]?.v === versi;
+  if (migrate === true || !(await terpasang())) {
     // satu transaksi + kunci: dua instance yang start bersamaan tidak saling tabrak
-    await pool.query(`BEGIN; SELECT pg_advisory_xact_lock(727274); ${schema}; COMMIT;`);
+    await pool.query(`BEGIN; SELECT pg_advisory_xact_lock(727274); ${schema}; INSERT INTO config VALUES ('skema', '"${versi}"') ON CONFLICT (k) DO UPDATE SET v=excluded.v; COMMIT;`);
   }
   if (adminPassword) {
     need(adminPassword.length >= 8, 500, 'ADMIN_PASSWORD minimal 8 karakter');
@@ -268,7 +271,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
     ['GET', /^\/records$/, async (req, _, url) => {
       const u = await auth(req);
-      const since = Math.max(0, +url.searchParams.get('since') || 0);
+      const since = Math.max(0, Math.trunc(+url.searchParams.get('since')) || 0);
       const rev = +(await pool.query('SELECT rev FROM counter WHERE id=1')).rows[0].rev;
       if (since >= rev) return { rows: [], rev, more: false };
       const s = scope(u);
@@ -327,6 +330,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
         need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
         need(r.status !== 'Dihapus', 409, 'Temuan sudah dihapus');
+        need(!('qty' in rec) || (Number.isInteger(+rec.qty) && +rec.qty > 0), 400, 'Qty harus bilangan bulat');
         const data = { ...r.data };
         // plant, asal, jenis, dan pembuat tidak bisa diubah
         for (const k of ['tgl', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna']) if (k in rec) data[k] = text(rec[k]);
@@ -429,6 +433,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       }
       send(404, { error: 'Tidak ditemukan' });
     } catch (e) {
+      if (e instanceof URIError) e = new Fail(400, 'Alamat tidak valid');
       if (!e.status) console.error(e);
       send(e.status || 500, { error: e.status ? e.message : 'Kesalahan server' });
     }

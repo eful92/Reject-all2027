@@ -39,6 +39,14 @@ ALTER TABLE passwords ENABLE ROW LEVEL SECURITY;
 ALTER TABLE kv ENABLE ROW LEVEL SECURITY;
 ALTER TABLE config ENABLE ROW LEVEL SECURITY;
 
+-- ID_Temuan versi lama sama untuk semua data lama (legacy-), jadi barisnya saling menimpa di Google Sheet.
+-- Sekali saja, sebelum view diperbarui: kirim ulang data itu dengan ID yang benar.
+DO $$ BEGIN
+  IF pg_get_viewdef(to_regclass('public.rekap_temuan')) NOT LIKE '%legacy-%' THEN -- database baru: NULL, dilewati
+    UPDATE records SET sheet_rev = 0 WHERE uid LIKE 'legacy-%';
+  END IF;
+END $$;
+
 -- Susunan kolom sheet rekap (sama dengan SHEET di web/src/domain.ts). Hanya baca: SELECT * FROM rekap_temuan;
 CREATE OR REPLACE VIEW rekap_temuan WITH (security_invoker = true) AS
 WITH r AS (
@@ -69,6 +77,6 @@ SELECT
   harga AS "Harga", COALESCE(total, 0) AS "Total Harga", data->>'nosj' AS "No. SJ",
   regexp_replace(data->>'tglkirim', '^(\d{4})-(\d\d)-(\d\d)$', '\2/\3/\1') AS "Tgl Pengiriman",
   regexp_replace(data->>'tglsampai', '^(\d{4})-(\d\d)-(\d\d)$', '\2/\3/\1') AS "Tgl Sampai",
-  (data->>'jenis') || '-' || left(replace(uid, '-', ''), 8) AS "ID_Temuan"
+  (data->>'jenis') || '-' || CASE WHEN uid LIKE 'legacy-%' THEN replace(uid, '-', '') ELSE left(replace(uid, '-', ''), 8) END AS "ID_Temuan"
 FROM r
 LEFT JOIN LATERAL (SELECT greatest(1, ceil((substr(r.tgl, 9, 2)::int + extract(dow FROM (substr(r.tgl, 1, 8) || '01')::date) - 1) / 7.0))::int AS n) w ON true;

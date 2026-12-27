@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: Perbaikan: data lama yang diunggah tidak lagi saling menimpa di Google Sheet (ID_Temuan sekarang unik); baris itu dikirim ulang otomatis. Server menolak qty yang bukan bilangan bulat positif saat edit. Perubahan `schema.sql` kini terpasang otomatis di Vercel.
+
 - 2026-12-27: Server menyerah setelah 8 detik bila database tidak menjawab, jadi login menampilkan penyebabnya (tidak menggantung).
 
 - 2026-12-27: Login: pesan gangguan jaringan dalam bahasa Indonesia, tombol coba sambungkan lagi, pilihan tampilkan sandi. Versi baru dicek tiap 15 menit.

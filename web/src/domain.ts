@@ -161,7 +161,7 @@ export function barisSheet(r: Rec & { hasFoto?: boolean }): string[] {
     r.jenis, uom(r.jenis), r.scan, r.boxid || '0', r.artikel, r.item,
     kg && +r.qty ? angkaSheet(kg / +r.qty) : '', kg ? angkaSheet(kg) : '', r.asal, r.defect, r.kategori, r.qty, r.rak, r.tumpak,
     r.hasFoto ? 'Ada foto' : '', r.warna, r.harga ? String(num(r.harga)) : '', String(num(r.total)), r.nosj, tglSheet(r.tglkirim), tglSheet(r.tglsampai),
-    `${r.jenis}-${r.uid.replace(/-/g, '').slice(0, 8)}`,
+    `${r.jenis}-${r.uid.startsWith('legacy-') ? r.uid.replace(/-/g, '') : r.uid.replace(/-/g, '').slice(0, 8)}`,
   ].map(v => v ?? '');
 }
 /** Kelompok produk mengikuti form: Fitting, PPSU, dan Kelox non-pipa masuk Fitting. */

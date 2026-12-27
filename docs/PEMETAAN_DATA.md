@@ -34,7 +34,7 @@ Status: ✅ ada · ⚙️ dihitung otomatis · ⚠️ belum penuh
 | 25 | No. SJ | data.nosj | opsional, Antar Site | ✅ |
 | 26 | Tgl Pengiriman | data.tglkirim | opsional, Antar Site | ✅ |
 | 27 | Tgl Sampai | data.tglsampai | opsional, Antar Site | ✅ |
-| 28 | ID_Temuan | data.jenis + uid | 8 karakter pertama uid | ⚙️ |
+| 28 | ID_Temuan | data.jenis + uid | 8 karakter pertama uid (data lama `legacy-`: uid utuh) | ⚙️ |
 
 Di database tetapi tidak ada di sheet: status validasi, pembuat (`oleh`), riwayat (`log`), alasan ditolak.
 

@@ -1,6 +1,18 @@
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, kelompok, kelompokSql, pgConfig } from '../src/app.js';
+import { kirimSheet } from '../src/sheet.js';
+
+test('database kosong: schema terpasang dari awal', async () => {
+  const pg = (await import('pg')).default;
+  const c = new pg.Client({ connectionString: process.env.DATABASE_URL });
+  await c.connect();
+  await c.query('DROP VIEW IF EXISTS rekap_temuan; DROP TABLE IF EXISTS photos, records, counter, master, passwords, kv, config');
+  await c.end();
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, adminPassword: 'rahasia-admin', migrate: 'sekali' });
+  assert.equal((await app.pool.query('SELECT count(*)::int AS n FROM rekap_temuan')).rows[0].n, 0);
+  await app.close();
+});
 
 test('API: hak akses, alur validasi, sinkron, foto', async t => {
   const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
@@ -341,4 +353,37 @@ test('Teknisi: link Apps Script disimpan di database, inputan tertulis ke sheet'
   assert.equal(terima.at(-1).baris.length, 1);
   assert.equal((await call(tek, 'GET', '/teknis')).body.menunggu, 0);
   assert.deepEqual((await call(tek, 'GET', '/teknis/master')).body.item, [['Jenis item'], ['Lok']]);
+});
+
+test('data lama punya ID sheet sendiri, view lama diperbarui, qty edit diperiksa', async t => {
+  const opsi = { databaseUrl: process.env.DATABASE_URL, adminPassword: 'rahasia-admin', migrate: 'sekali' };
+  let app = await createApp(opsi);
+  await app.pool.query("TRUNCATE photos, records, master, kv, config; DELETE FROM passwords WHERE nama<>'Admin'");
+  // tiru database yang terpasang sebelum perbaikan ini
+  const def = (await app.pool.query("SELECT pg_get_viewdef('rekap_temuan'::regclass) AS d")).rows[0].d;
+  await app.pool.query(`CREATE OR REPLACE VIEW rekap_temuan WITH (security_invoker = true) AS ${def.replaceAll('legacy-', 'lama-')}`);
+  const uid = ['legacy-1764550000000-Budi', 'legacy-1766990000000-Sari'];
+  for (const [i, u] of uid.entries())
+    await app.pool.query("INSERT INTO records (uid, plant, oleh, status, rev, data, sheet_rev) VALUES ($1,'P','x','Tervalidasi',$2,$3,$2)", [u, i + 1, { jenis: 'Pipa Standart', qty: '1', tgl: '2026-12-01', id: 1 }]);
+  await app.close();
+
+  app = await createApp(opsi);
+  t.after(() => app.close());
+  const kiriman = [];
+  assert.deepEqual(await kirimSheet(app.pool, async b => { kiriman.push(b); }), { terkirim: 2, sisa: 0 });
+  const k = kiriman[0].kepala.indexOf('ID_Temuan');
+  assert.deepEqual(kiriman[0].baris.map(b => b[k]).sort(), ['Pipa Standart-legacy1764550000000Budi', 'Pipa Standart-legacy1766990000000Sari']);
+
+  await new Promise(r => app.server.listen(0, r));
+  const base = `http://localhost:${app.server.address().port}`;
+  const call = async (token, method, path, body) => {
+    const res = await fetch(base + path, { method, body, headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: res.status, body: await res.json() };
+  };
+  const admin = (await call(null, 'POST', '/login', JSON.stringify({ nama: 'Admin', password: 'rahasia-admin' }))).body.token;
+  for (const qty of ['-5', '1.5', 'abc', '0']) assert.equal((await call(admin, 'PUT', '/records/' + uid[0], JSON.stringify({ qty }))).status, 400, qty);
+  assert.equal((await app.pool.query('SELECT data FROM records WHERE uid=$1', [uid[0]])).rows[0].data.qty, '1');
+  assert.equal((await call(null, 'POST', '/login', 'null')).status, 401);
+  assert.equal((await call(admin, 'GET', '/records/%E0%A4%A/photo')).status, 400);
+  assert.equal((await call(admin, 'GET', '/records?since=1.5')).status, 200);
 });

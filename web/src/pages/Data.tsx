@@ -227,7 +227,7 @@ export function usePhoto(r: LocalRec) {
         if (blob) await (await db).put('photos', blob, r.uid);
       }
       if (blob && !gone) setUrl((made = URL.createObjectURL(blob)));
-    }, { rootMargin: '200px' });
+    }, { root: ref.current.closest('dialog'), rootMargin: '200px' }); // rootMargin hanya berlaku pada wadah gulirnya sendiri
     io.observe(ref.current);
     return () => { gone = true; io.disconnect(); if (made) URL.revokeObjectURL(made); };
   }, [r.uid, r.hasFoto]);

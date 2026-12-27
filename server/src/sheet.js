@@ -1,6 +1,7 @@
 // Salin temuan ke sheet "Data" lewat Apps Script. Susunan kolom mengikuti view rekap_temuan.
 const ANGKA = ['Berat', 'Total Berat', 'Jumlah Pipa Reject', 'Harga', 'Total Harga'];
-const idTemuan = r => `${r.jenis}-${r.uid.replace(/-/g, '').slice(0, 8)}`;
+// data lama (legacy-<waktu>-<nama>) memakai uid utuh: 8 karakter pertamanya sama semua
+const idTemuan = r => `${r.jenis}-${r.uid.startsWith('legacy-') ? r.uid.replace(/-/g, '') : r.uid.replace(/-/g, '').slice(0, 8)}`;
 
 /** Kirim satu gelombang baris yang belum tertulis. Aman diulang: script menimpa baris ber-ID sama. */
 export async function kirimSheet(pool, script, ms = 8000, batas = 50) {
