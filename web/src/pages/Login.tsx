@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, belumTerkirim, login } from '../sync';
 
-type Orang = { nama: string; plant: string; peran: string; siap: boolean; pin: boolean };
+type Orang = { bagian?: string[]; nama: string; plant: string; peran: string; siap: boolean; pin: boolean };
 type Daftar = { plant: string[]; user: Orang[] };
 const ingat = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const simpan = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* tidak diingat */ } };
@@ -52,7 +52,7 @@ export default function Login({ onDone }: { onDone: () => void }) {
             <div className="orang">
               {isi.map(u => (
                 <button type="button" key={u.nama} disabled={!u.siap} onClick={() => setOrang(u)}>
-                  <i aria-hidden="true">{inisial(u.nama)}</i><span><b>{u.nama}</b>{!u.siap ? <small>PIN belum dibuat, hubungi Admin</small> : baru.includes(u.nama) && <small>Terakhir di HP ini</small>}</span>
+                  <i aria-hidden="true">{inisial(u.nama)}</i><span><b>{u.nama}</b>{(!!u.bagian?.length || !u.siap || baru.includes(u.nama)) && <small>{[u.bagian?.join(' dan '), !u.siap ? 'PIN belum dibuat, hubungi Admin' : baru.includes(u.nama) && 'terakhir di HP ini'].filter(Boolean).join(', ')}</small>}</span>
                 </button>
               ))}
             </div>
@@ -96,7 +96,7 @@ function Pin({ orang, onKembali, onDone }: { orang: Orang; onKembali: () => void
   return (
     <div className="masuk pin">
       <button type="button" className="kembali" onClick={onKembali}>‹ Ganti nama</button>
-      <div className="siapa"><i aria-hidden="true">{inisial(orang.nama)}</i><b>{orang.nama}</b><small>{orang.peran}, {orang.plant}</small></div>
+      <div className="siapa"><i aria-hidden="true">{inisial(orang.nama)}</i><b>{orang.nama}</b><small>{orang.peran}, {orang.plant}{orang.bagian?.length ? `, ${orang.bagian.join(' dan ')}` : ''}</small></div>
       {orang.pin ? <>
         <p className="tanya">Masukkan PIN 6 angka</p>
         <div className={'titik' + (err ? ' salah' : '')} role="status" aria-label={`${pin.length} dari 6 angka terisi`}>{Array.from({ length: 6 }, (_, i) => <span key={i} className={i < pin.length ? 'isi' : ''} />)}</div>

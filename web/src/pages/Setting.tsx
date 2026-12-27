@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState, type CSSProperties } from 'react';
 import { putKv } from '../db';
-import { aturJenis, BAGIAN, J, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
+import { aturJenis, bagianPlant, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
 import { gabung, type Aturan } from '../impor';
@@ -18,7 +18,7 @@ const PER_PLANT = [0, 1, 2, 3, 6];
 /** Tab Setting -> tab di Google Sheet yang mengaturnya. */
 const DARI_SHEET: Record<number, string> = { 0: 'Jenis_item', 2: 'Coretan', 3: 'Master', 4: 'Jenis_defect', 6: 'Rak' };
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
-type Col = { t: string; o?: readonly string[]; pilih?: readonly string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean; alias?: string; opsi?: (baris: string[]) => string[] };
+type Col = { t: string; o?: readonly string[]; pilih?: (baris: string[]) => string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean; alias?: string; opsi?: (baris: string[]) => string[] };
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
 
 /** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
@@ -50,7 +50,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
     setLaporan({ teks: 'Membaca file…', salah: [] });
     try {
       // pilihan yang saling bergantung diperiksa oleh aturan.lengkapi, bukan per kolom
-      const h = gabung(aturan?.lengkapi ? kolom.map(c => (c.opsi || c.alias ? { ...c, o: undefined } : c)) : kolom, nilaiRows(), await bacaExcel(file), aturan);
+      const h = gabung(aturan?.lengkapi ? kolom.map(c => ({ ...c, pilih: undefined, o: c.opsi || c.alias ? undefined : c.o })) : kolom.map(c => ({ ...c, pilih: c.pilih && Object.keys(KELOMPOK) })), nilaiRows(), await bacaExcel(file), aturan);
       if (h.baru || h.diperbarui) commit(h.rows.map(row));
       setCari('');
       setLaporan({
@@ -92,7 +92,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
                 <div key={c.t} className="kolom" role="group" aria-label={c.t}><span>{c.t}</span>
                   {c.aktif && !c.aktif(r.v) ? <div className="pilihan"><em>Semua bagian</em></div> : (
                     <div className="pilihan">
-                      {c.pilih.map(o => {
+                      {[...new Set([...c.pilih(r.v), ...dipilih])].map(o => {
                         const on = dipilih.includes(o);
                         return <button type="button" key={o} aria-pressed={on} className={on ? 'on' : ''} onClick={() => set((on ? dipilih.filter(x => x !== o) : [...dipilih, o]).join(', '))}>{o}</button>;
                       })}
@@ -242,7 +242,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
           <Tabel key={`kategori-${versi}`} judul="Category defect" info="Pilih jenis item untuk tiap category. Semua = muncul di semua jenis." cols={[{ t: 'Category', kunci: true }, { t: 'Berlaku untuk', o: ['Semua', ...J], kunci: true }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
         </>}
         {tab === 5 && <>
-          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Nama, peran, plant, dan bagian tiap pengguna. Bagian berlaku untuk PIC dan SPV; tidak dipilih = semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)', kunci: true }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: BAGIAN, aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
+          <Tabel key={`users-${versi}`} judul="Manajemen user" info="Bagian menentukan jenis item yang dipegang PIC dan SPV: form, data, dan dashboard mereka hanya berisi bagian itu. Pilihannya mengikuti jenis item yang aktif di plant. Tidak dipilih = semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)', kunci: true }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: v => bagianPlant(m, v[2]), aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
           {setPassword && buatPin && <SandiUser master={master} tanpaSandi={tanpaSandi} setPassword={setPassword} buatPin={buatPin} onSelesai={cekAkun} />}
         </>}
         {tab === 7 && <>

@@ -389,6 +389,26 @@ with sync_playwright() as p:
         jawab(p4, 'asal', 'Produksi')
         expect(p4.locator('#v-jenis .seg button')).to_have_count(1)  # hanya bagiannya
         expect(p4.locator('#v-jenis .seg button.on')).to_contain_text('Fitting')
+        # SPV mengikuti: data dan dashboard hanya bagiannya, plant tanpa jenis itu tidak menawarkannya
+        masuk(p4, 'Admin')
+        tab(p4, 'Data')
+        p4.locator('summary', has_text='Data contoh').click()
+        p4.get_by_role('button', name='Isi data contoh').click()
+        tab(p4, 'Setting')
+        p4.locator('.tabs button', has_text='User').click()
+        spv = next(x for x in p4.locator('#mf .tr').all() if x.locator('input').first.input_value() == 'SPV Cibitung')
+        for x in ('Pipa Standart', 'Pipa Project'):
+            spv.get_by_role('button', name=x, exact=True).click()
+        p4.click('#save')
+        expect(p4.locator('#sm')).to_contain_text('tersimpan')
+        p4.locator('.siap .tautan').click()
+        expect(p4.locator('.siap')).to_contain_text('belum ada SPV untuk Fitting')
+        masuk(p4, 'SPV Cibitung')
+        expect(p4.locator('#ctx')).to_contain_text('Pipa Standart dan Pipa Project')
+        tab(p4, 'Dashboard')
+        d4 = p4.frame_locator('#dash')
+        expect(d4.locator('.kpis')).to_contain_text('Total')
+        assert 'BX' not in d4.locator('.utama').inner_text(), 'SPV pipa masih melihat fitting'
 
     if not ONLINE:
         # template Excel diunduh, lalu diimport: data yang sama tidak digandakan

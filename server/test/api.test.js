@@ -268,6 +268,7 @@ test('SPV per bagian hanya melihat dan mengubah bagiannya', async t => {
   const masuk = {};
   for (const n of ['SpvPipa', 'SpvFit', 'SpvSemua']) { await call(admin, 'POST', '/password', { nama: n, password: 'sandi-uji-123' }); masuk[n] = await login(n, 'sandi-uji-123'); }
   assert.deepEqual(masuk.SpvFit.bagian, ['Fitting']);
+  assert.deepEqual((await call(null, 'GET', '/pengguna')).body.user.find(u => u.nama === 'SpvPipa').bagian, ['Pipa Standart', 'Pipa Project']);
   const lihat = async n => (await call(masuk[n].token, 'GET', '/records')).body.rows.map(r => r.uid.slice(-1)).sort().join('');
   assert.equal(await lihat('SpvPipa'), '012');
   assert.equal(await lihat('SpvFit'), '345');

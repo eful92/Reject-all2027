@@ -206,7 +206,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     await pool.query('INSERT INTO passwords (nama, hash, pin) VALUES ($1,$2,$3) ON CONFLICT (nama) DO UPDATE SET hash=$2, pin=$3', [u.nama, await hash(isi), pin]);
   }
   /** Semua user di master, terurai. */
-  const daftarUser = async () => String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant]) => ({ nama, peran, plant }));
+  const daftarUser = async () => String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant, bagian = '']) => ({ nama, peran, plant, bagian: ['PIC', 'SPV'].includes(peran) ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] }));
   const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
   // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
   const bagianSpv = u => (u.peran === 'SPV' && u.bagian?.length ? u.bagian : null);

@@ -123,7 +123,7 @@ export default function App() {
                 setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
                 buatPin={session ? async () => (await (await api('/pin/massal', { method: 'POST' })).json()).user : undefined}
                 akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
-              {i === 3 && <Dashboard key={user.nama} records={user.peran === 'SPV' ? records.filter(r => dalamBagian(user, r)) : records} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : user.peran === 'Manager' ? '@manager' : ''} aktif={aktif === 3} />}
+              {i === 3 && <Dashboard key={user.nama} records={records} user={user} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : user.peran === 'Manager' ? '@manager' : ''} aktif={aktif === 3} />}
             </Suspense>
           </div>
         ))}

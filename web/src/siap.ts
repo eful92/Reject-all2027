@@ -1,5 +1,5 @@
 /* Daftar setelan yang belum beres sebelum aplikasi dipakai, supaya pengaturan awal tinggal diikuti. */
-import { ITEM_BAWAAN, lines, plantList, users, type Master } from './domain';
+import { bagianPlant, ITEM_BAWAAN, lines, plantList, users, type Master } from './domain';
 
 export const TAB_SETTING = { pic: 1, warna: 2, item: 3, user: 5, rak: 6, sheet: 7 };
 export type Kurang = { teks: string; tab: number; plant?: string; opsional?: boolean };
@@ -33,6 +33,15 @@ export function cekSiap(m: Master, tanpaSandi: string[] = []): Kurang[] {
     }
     if (!asli(d.warna).length) hasil.push({ teks: `${p}: warna coretan belum diisi (wajib di form)`, tab: TAB_SETTING.warna, plant: p });
     if (!asli(d.rak).length) hasil.push({ teks: `${p}: rak belum diisi`, tab: TAB_SETTING.rak, plant: p, opsional: true });
+  }
+  // pembagian tugas: setiap bagian yang aktif di plant perlu PIC dan SPV, dan bagian user harus masih ada
+  for (const p of plantList(m)) for (const peran of ['PIC', 'SPV']) {
+    const orang = semua.filter(u => u.peran === peran && u.plant === p), ada = bagianPlant(m, p);
+    if (!orang.length || orang.some(u => !u.bagian?.length)) continue;
+    const kosong = ada.filter(b => !orang.some(u => u.bagian!.includes(b)));
+    if (kosong.length) hasil.push({ teks: `${p}: belum ada ${peran} untuk ${kosong.join(', ')}`, tab: TAB_SETTING.user, opsional: true });
+    const tanpaIsi = orang.filter(u => !u.bagian!.some(b => ada.includes(b)));
+    if (tanpaIsi.length) hasil.push({ teks: `${p}: bagian ${tanpaIsi.map(u => u.nama).join(', ')} tidak aktif lagi, form mereka kosong`, tab: TAB_SETTING.user });
   }
   const umum = semua.filter(u => /^Nama PIC\b/.test(u.nama)).length;
   if (umum) hasil.push({ teks: `${umum} user masih bernama "Nama PIC …"`, tab: TAB_SETTING.user });

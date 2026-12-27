@@ -111,6 +111,11 @@ export function subKelompok(m: Master, plant: string, kelompok: string): Sub[] {
   const aktif = m.plant[plant]?.jenis || (m.plant[plant] ? J : []);
   return (KELOMPOK[kelompok] || []).filter(s => aktif.includes(s.jenis) && items(m, plant, s.jenis).some(x => s.cocok?.(x) ?? true));
 }
+/** Bagian yang bisa dipegang PIC atau SPV di sebuah plant: kelompok yang jenis itemnya aktif di plant itu. */
+export const bagianPlant = (m: Master, plant: string) => {
+  const aktif = m.plant[plant]?.jenis || J;
+  return Object.keys(KELOMPOK).filter(k => KELOMPOK[k].some(s => aktif.includes(s.jenis)));
+};
 /** Jenis defect untuk asal dan item; bila asal itu tidak punya daftar (mis. Antar Site), pakai semua yang fisiknya cocok. */
 export function defectUntuk(m: Master, asal: string, jenis: string, item: string) {
   const fisik = fisikItem.get(item) || (isBox(jenis) ? 'Fitting' : 'Pipa');

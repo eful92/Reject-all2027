@@ -1,18 +1,20 @@
 import { useEffect, useRef, useState } from 'react';
 import type { LocalRec } from '../db';
-import { subItem } from '../domain';
+import { dalamBagian, subItem, type User } from '../domain';
 
 // dipakai iframe dashboard untuk relasi item → sub kategori
 (window as Window & { subItem?: typeof subItem }).subItem = subItem;
 
 /** Dashboard yang sudah ada ("Dashboard (1).html"), diisi temuan dari IndexedDB. */
-export default function Dashboard({ records, plant, aktif }: { records: LocalRec[]; plant: string; aktif: boolean }) {
+export default function Dashboard({ records, plant, user, aktif }: { records: LocalRec[]; plant: string; user: User; aktif: boolean }) {
+  // iframe membaca IndexedDB sendiri, jadi saringan bagian SPV dititipkan lewat window
+  (window as Window & { bagianUser?: (r: LocalRec) => boolean }).bagianUser = r => user.peran !== 'SPV' || dalamBagian(user, r);
   const ref = useRef<HTMLIFrameElement>(null);
   const [top] = useState(() => document.querySelector('header')?.offsetHeight ?? 64);
   useEffect(() => {
     // muat ulang datanya saja, filter yang dipilih tetap
     (ref.current?.contentWindow as (Window & { reload?: (force: boolean) => void }) | null)?.reload?.(true);
-  }, [records]);
+  }, [records, user.bagian?.join()]);
   return <iframe ref={ref} name={plant} id="dash" className={aktif ? '' : 'sembunyi'} onLoad={e => {
     const doc = e.currentTarget.contentDocument;
     const css = [...document.styleSheets].flatMap(s => [...s.cssRules]).filter(r => r instanceof CSSFontFaceRule).map(r => r.cssText).join('');
