@@ -5,7 +5,7 @@ import { unduhExcel } from '../excel';
 import { kelola, barisSheet, fmt, produk, SHEET, STATUS, toCsv, type Status, type User } from '../domain';
 import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, type Saring } from '../kolom';
 import Tabel, { type Urut } from './Tabel';
-import { api, enqueue, ONLINE_MODE } from '../sync';
+import { api, enqueue, ONLINE_MODE, importLocal } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
 const PERIODE = ['Semua waktu', '7 hari terakhir', '30 hari terakhir', 'Bulan ini'];
@@ -184,11 +184,25 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
             } catch (x) { setRm('Gagal: ' + (x as Error).message); }
           }}>Unduh cadangan</button>
           <p>Pulihkan dari file cadangan:</p>
-          <input type="file" accept="application/json,.json" aria-label="File cadangan" onChange={async e => {
-            const file = e.target.files?.[0];
-            if (!file) return;
-            try { setRm(`${await restore(await file.text())} temuan dipulihkan.`); onChanged(); }
-            catch (x) { setRm('Gagal: ' + (x as Error).message); }
+          {ONLINE_MODE && <p>Bisa pilih beberapa file sekaligus. Isinya langsung diunggah ke server.</p>}
+          <input type="file" multiple accept="application/json,.json" aria-label="File cadangan" onChange={async e => {
+            const input = e.target, files = [...(input.files || [])];
+            if (!files.length) return;
+            let n = 0;
+            const gagal: string[] = [];
+            setRm('Memulihkan…');
+            for (const file of files) {
+              try { n += await restore(await file.text()); }
+              catch (x) { gagal.push(`${file.name}: ${(x as Error).message}`); }
+            }
+            let pesan = `${n} temuan dipulihkan.`;
+            if (ONLINE_MODE && gagal.length < files.length) {
+              try { pesan += ` ${await importLocal()} diunggah ke server.`; }
+              catch (x) { pesan += ` Belum terunggah: ${(x as Error).message}. Tekan "Unggah data lama di HP ini" untuk mencoba lagi.`; }
+            }
+            setRm(gagal.length ? `${pesan} Gagal: ${gagal.join('; ')}` : pesan);
+            input.value = '';
+            onChanged();
           }} />
           <p role="status">{rm}</p>
         </details>

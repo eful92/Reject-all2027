@@ -9,6 +9,11 @@ with sync_playwright() as p:
     pg.goto('http://localhost:4173/siapkan.html')
     pg.wait_for_function("document.getElementById('gs').value.includes('function doPost')")
     assert 'GANTI-DENGAN-KUNCI-ACAK' not in pg.input_value('#gs')
+    # cara cepat: cukup sandi Admin, database disambungkan dari Vercel
+    assert pg.input_value('#env').startswith('ADMIN_PASSWORD=') and 'DATABASE_URL' not in pg.input_value('#env')
+    expect(pg.locator('#sambung')).to_be_visible()
+    pg.check('[value=manual]')
+    expect(pg.locator('#sambung')).to_be_hidden()
     expect(pg.locator('#salinenv')).to_be_disabled()
     pg.fill('#url', 'postgresql://postgres.abc:[YOUR-PASSWORD]@aws-0-ap-southeast-1.pooler.supabase.com:6543/postgres')
     pg.fill('#dbpass', 'p@ss/w:rd$&')

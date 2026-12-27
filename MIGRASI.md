@@ -12,6 +12,13 @@ Data sekarang tersimpan di HP masing-masing, pada alamat `github.io`. Alamat Ver
 
 Di setiap HP yang punya data: buka aplikasi lama → **Data** → **Cadangkan dan pulihkan data** → **Unduh cadangan**. Simpan file `cadangan-reject.json`. Jangan hapus data browser sebelum langkah 4 selesai dan sudah dicek.
 
+## Cara cepat (disarankan)
+
+1. Di https://vercel.com/new impor repo `Input-rejectall`, isi satu variabel `ADMIN_PASSWORD` (minimal 8 karakter), lalu **Deploy**.
+2. Di project Vercel: **Storage** → **Supabase** → buat database (region Singapore) dan sambungkan ke project. `POSTGRES_URL` terisi otomatis.
+3. **Deployments** → **Redeploy**.
+4. Lanjut ke langkah 3 di bawah. Langkah 1 dan 2 hanya untuk yang ingin mengisi manual.
+
 ## 1. Supabase
 
 1. Buat project di https://supabase.com, region **Southeast Asia (Singapore)**.
@@ -62,10 +69,8 @@ Lupa sandi Admin: di Supabase SQL Editor jalankan `DELETE FROM passwords WHERE n
 
 ## 4. Pindahkan data
 
-1. **Data** → **Cadangkan dan pulihkan data** → pilih `cadangan-reject.json`.
-2. Tekan **Unggah data lama di HP ini**. Master ikut terunggah bila server masih kosong.
-3. **Setting** → User: atur kata sandi tiap user.
-4. Ulangi 4.1–4.2 untuk cadangan dari HP lain (masuk sebagai Admin). Temuan yang sama tidak menjadi ganda.
+1. **Data** → **Cadangkan dan pulihkan data** → pilih semua file `cadangan-reject.json` sekaligus (dari semua HP). Data langsung terunggah, temuan yang sama tidak menjadi ganda. Bila gagal, tekan **Unggah data lama di HP ini**.
+2. **Setting**: ikuti daftar **hal perlu dibereskan** (item, warna coretan, kata sandi user, dan lainnya).
 
 Mulai dari cadangan dengan master paling lengkap: pada server yang masih kosong, master dari HP pertama yang dipakai.
 

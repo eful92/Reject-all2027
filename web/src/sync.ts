@@ -151,7 +151,7 @@ export async function importLocal() {
   if (!version) {
     const res = await api('/master', { method: 'PUT', body: JSON.stringify({ master: await getMaster(), version: 0 }) });
     await putKv('masterVersion', (await res.json()).version);
-  }
+  } else await putKv('masterVersion', 0); // server sudah punya master: ambil lagi, jangan memakai master dari file cadangan
   for (const r of local) {
     await api('/import', { method: 'POST', body: JSON.stringify(r) });
     const foto = await d.get('photos', r.uid);

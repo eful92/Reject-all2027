@@ -1,5 +1,7 @@
 # Changelog
 
+- 2026-12-27: Migrasi lebih singkat: database bisa disambungkan dari Vercel tanpa menyalin URL; beberapa file cadangan dipulihkan dan diunggah sekaligus.
+
 - 2026-12-27: Setting: daftar setelan yang belum beres, hapus data contoh sekali klik, salin item ke semua plant.
 
 - 2026-12-27: Daftar item bawaan dikeluarkan dari repo; isi lewat import Excel di Setting → Item (per plant).

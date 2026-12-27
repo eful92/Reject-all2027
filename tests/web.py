@@ -257,6 +257,9 @@ with sync_playwright() as p:
     for harap in ('1 temuan', '0 temuan'):
         pg.set_input_files('input[aria-label="File cadangan"]', str(cadangan))
         expect(pg.get_by_text(harap + ' dipulihkan')).to_be_visible()
+        if ONLINE:  # langsung terunggah, tanpa langkah kedua
+            expect(pg.get_by_text(harap[0] + ' diunggah ke server')).to_be_visible()
+            expect(pg.get_by_role('button', name='Unggah data lama di HP ini')).to_have_count(0)
         pg.set_input_files('input[aria-label="File cadangan"]', [])
 
     # Data contoh: bisa diisi, tampil di dashboard, dan dihapus tanpa menyentuh data lain
