@@ -2,7 +2,7 @@
 
 **Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Salin script → tempel link). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
 
-**Cara termudah:** buka [halaman Siapkan migrasi](https://saepulloh6012-cpu.github.io/Input-rejectall/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.
+**Cara termudah:** buka [halaman Siapkan migrasi](https://eful92.github.io/Reject-all2027/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.
 
 Vercel menjalankan web dan API (`api/index.js`), Supabase menyimpan data, dan Google Drive menyimpan foto. Redis tidak diperlukan. Tabel dibuat otomatis, jadi tidak ada SQL yang perlu dijalankan. Semua langkah bisa dari browser HP.
 
@@ -14,7 +14,7 @@ Di setiap HP yang punya data: buka aplikasi lama → **Data** → **Cadangkan da
 
 ## Cara cepat (disarankan)
 
-1. Di https://vercel.com/new impor repo `Input-rejectall`, isi satu variabel `ADMIN_PASSWORD` (minimal 8 karakter), lalu **Deploy**.
+1. Di https://vercel.com/new impor repo `Reject-all2027`, isi satu variabel `ADMIN_PASSWORD` (minimal 8 karakter), lalu **Deploy**.
 2. Di project Vercel: **Storage** → **Supabase** → buat database (region Singapore) dan sambungkan ke project. `POSTGRES_URL` terisi otomatis.
 3. **Deployments** → **Redeploy**.
 4. Lanjut ke langkah 3 di bawah. Langkah 1 dan 2 hanya untuk yang ingin mengisi manual.
@@ -38,7 +38,7 @@ Di setiap HP yang punya data: buka aplikasi lama → **Data** → **Cadangkan da
 
 ## 2. Vercel
 
-1. Di https://vercel.com/new, impor repo `Input-rejectall`. Biarkan Root Directory dan setelan build apa adanya (diatur `vercel.json`).
+1. Di https://vercel.com/new, impor repo `Reject-all2027`. Biarkan Root Directory dan setelan build apa adanya (diatur `vercel.json`).
 2. Isi **Environment Variables**:
 
 | Nama | Isi |

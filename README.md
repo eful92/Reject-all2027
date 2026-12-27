@@ -1,4 +1,4 @@
-# Input-rejectall
+# Reject-all2027
 
 Dua versi form tersedia. `web/` (React + TypeScript + Vite, offline, opsional server di `server/`) adalah versi baru; lihat [DEPLOY.md](DEPLOY.md). `form-reject_versi_4.html` adalah versi lama yang tetap berfungsi.
 
