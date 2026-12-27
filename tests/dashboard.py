@@ -66,10 +66,15 @@ with sync_playwright() as p:
     # area = huruf depan rak
     for rak, area in (('A1-B1', 'A'), ('b2', 'B'), ('CONTOH Rak CBT A-01', 'A'), ('Rak C-03', 'C'), ('LA D1', 'D'), ('LA-01', 'L'), ('12-3', ''), ('', '')):
         assert ev('r=>areaRak(r)', rak) == area, rak
-    for judul in ('Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
+    for judul in ('Pareto per Area', 'Pareto per Rak', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
                   'Pareto Plant Pengirim', 'Antar Site: Pareto Jenis Defect', 'Rute Kirim', 'pengirim tertinggi'):
         expect(pg.locator('#content')).to_contain_text(judul)
     assert ev("pengirimAntar(barisAntar(terpilih()),r=>r.qty).reduce((n,x)=>n+x.v,0)") == ev("total(terpilih().filter(r=>r.asal==='Antar Site'),r=>r.qty)") > 0
+    # garis kumulatif memakai seluruh data, bukan hanya batang yang tampil
+    assert ev("grafikPareto([5,1,1,1,1,1].map((v,i)=>({k:'x'+i,v})),400,1)").count('Kumulatif 50,0%') == 1
+    kum = pg.locator('.paretolokasi .card').first.locator('circle title').last.text_content()
+    if ev("perArea(terpilih()).length") <= 8:
+        assert kum == 'Kumulatif 100%' or kum == 'Kumulatif 100,0%', kum
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
     hp.on('pageerror', lambda e: errs.append(str(e)))
