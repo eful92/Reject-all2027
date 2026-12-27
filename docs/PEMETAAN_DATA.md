@@ -36,7 +36,7 @@ Status: ✅ ada · ⚙️ dihitung otomatis · ⚠️ belum penuh
 | 27 | Tgl Sampai | data.tglsampai | opsional, Antar Site | ✅ |
 | 28 | ID_Temuan | data.jenis + uid | 8 karakter pertama uid (data lama `legacy-`: uid utuh) | ⚙️ |
 
-Di database tetapi tidak ada di sheet: status validasi, pembuat (`oleh`), riwayat (`log`), alasan ditolak.
+Di database tetapi tidak ada di sheet: status, pembuat (`oleh`), riwayat (`log`).
 
 ## Belum dipetakan / belum dibuat
 

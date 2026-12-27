@@ -4,10 +4,10 @@ import { useHp } from '../layar';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { unduhExcel } from '../excel';
-import { kelola, barisSheet, fmt, produk, SHEET, STATUS, toCsv, uom, type Status, type User } from '../domain';
+import { areaRak, kelola, barisSheet, fmt, produk, SHEET, toCsv, uom, type User } from '../domain';
 import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, type Saring } from '../kolom';
 import Tabel, { type Urut } from './Tabel';
-import { api, enqueue, ONLINE_MODE, importLocal } from '../sync';
+import { api, ONLINE_MODE, importLocal } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
 
 const PERIODE = ['Semua waktu', '7 hari terakhir', '30 hari terakhir', 'Bulan ini'];
@@ -26,20 +26,12 @@ function kolomAwal(): string[] {
     return ada.length ? ada : RINGKAS;
   } catch { return RINGKAS; }
 }
-const lencana = (s: string) => <span className={'badge s' + s.replace(/ /g, '')}>{s}</span>;
-/** Ubah status satu temuan, tercatat di riwayat dan antrean kirim. */
-async function ubahStatus(r: LocalRec, user: User, status: Status, alasan = '') {
-  const log = [...(r.log || []), `${user.nama}: ${status} (${new Date().toLocaleString('id-ID')})`];
-  await (await db).put('records', { ...r, status, alasan, log });
-  await enqueue({ t: 'status', by: user.nama, uid: r.uid, status, alasan });
-}
-const menunggu = (r: LocalRec) => r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV';
 type Props = { records: LocalRec[]; user: User; onChanged: () => void; onInput: () => void };
 
 export default function Data({ records, user, onChanged, onInput }: Props) {
   const [text, setText] = useState('');
   const [kc, setKc] = useState('');
-  const [filter, setFilter] = useState('Semua');
+  const [area, setArea] = useState('');
   const [hal, setHal] = useState(0);
   const [ukuran, setUkuran] = useState(50);
   const [periode, setPeriode] = useState(0);
@@ -50,7 +42,6 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const [contoh, setContoh] = useState(150);
   const [saring, setSaring] = useState<Saring>({}); // filter per kolom di kepala tabel, seperti Excel
   const [pilih, setPilih] = useState(() => new Set<string>());
-  const [yakin, setYakin] = useState(false);
   const [tampakId, setTampakId] = useState(kolomAwal);
   const tampak = useMemo(() => KOLOM.filter(k => tampakId.includes(k.id)).sort((a, b) => tampakId.indexOf(a.id) - tampakId.indexOf(b.id)), [tampakId]);
   const gantiTampak = (id: string[]) => {
@@ -73,25 +64,24 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
     return records.filter(r => r.tgl >= mulai && (!plant || r.plant === plant) && (!jenisProduk || produk(r) === jenisProduk)
       && [r.item, r.boxid, r.artikel, r.plant, r.defect, r.oleh, r.pic].join(' ').toLowerCase().includes(deferred));
   }, [records, periode, plant, jenisProduk, deferred]);
-  const perStatus = useMemo(() => dasar.filter(r => filter === 'Semua' || r.status === filter), [dasar, filter]);
+  const perArea = useMemo(() => dasar.filter(r => !area || areaRak(r.rak) === area), [dasar, area]);
   const list = useMemo(() => {
     const k = kolom(urut.k);
-    return [...lolos(perStatus, saring) as LocalRec[]].sort((a, b) => urut.arah * banding(k, nilaiBaris(a)[k.i], nilaiBaris(b)[k.i]) || b.id - a.id);
-  }, [perStatus, saring, urut]);
+    return [...lolos(perArea, saring) as LocalRec[]].sort((a, b) => urut.arah * banding(k, nilaiBaris(a)[k.i], nilaiBaris(b)[k.i]) || b.id - a.id);
+  }, [perArea, saring, urut]);
   const dipilih = useMemo(() => list.filter(r => pilih.has(r.uid)), [list, pilih]);
-  const bisaValidasi = kelola(user) ? dipilih.filter(menunggu) : [];
   const jumlahPilih = ringkasan(dipilih);
-  const jumlah = useMemo(() => dasar.reduce((n, r) => { n[r.status] = (n[r.status] || 0) + 1; return n; }, {} as Record<string, number>), [dasar]);
+  const jumlah = useMemo(() => dasar.reduce((n, r) => { const a = areaRak(r.rak); if (a) n[a] = (n[a] || 0) + 1; return n; }, {} as Record<string, number>), [dasar]);
+  const semuaArea = useMemo(() => [...new Set(records.map(r => areaRak(r.rak)))].filter(Boolean).sort(), [records]);
   const semuaPlant = useMemo(() => [...new Set(records.map(r => r.plant))].sort(), [records]);
   const halaman = Math.max(1, Math.ceil(list.length / ukuran));
   const p = Math.min(hal, halaman - 1);
   const tampil = list.slice(p * ukuran, (p + 1) * ukuran);
   const pindah = (ke: number) => { setHal(ke); document.getElementById('list')?.scrollIntoView({ block: 'start' }); };
   const csvText = useMemo(() => (csv ? toCsv(list) : ''), [csv, list]);
-  const disaring = filter !== 'Semua' || !!kc || !!periode || !!plant || !!jenisProduk || !!Object.keys(saring).length;
+  const disaring = !!area || !!kc || !!periode || !!plant || !!jenisProduk || !!Object.keys(saring).length;
   const jumlahSaring = +!!periode + +!!plant + +!!jenisProduk + Object.keys(saring).length;
   const kartu = hp && bentuk === 'kartu';
-  const statusAda = ['Semua', ...STATUS.filter(s => s !== 'Dihapus' && (s !== 'Menunggu SPV' || jumlah[s]))];
   const [buka, setBuka] = useState(''); // uid baris yang rinciannya dibuka
   const terpilih = records.find(r => r.uid === buka);
   const unduh = async (rows: LocalRec[]) => {
@@ -101,13 +91,6 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   const salin = async () => {
     try { await navigator.clipboard.writeText(keTsv(dipilih, tampak)); setXm(`${fmt(dipilih.length)} baris disalin. Tempel di Excel atau Google Sheet.`); }
     catch { setXm('Tidak bisa menyalin di browser ini.'); }
-  };
-  const validasi = async () => {
-    for (const r of bisaValidasi) await ubahStatus(r, user, 'Tervalidasi');
-    setXm(`${fmt(bisaValidasi.length)} temuan divalidasi.`);
-    setYakin(false);
-    setPilih(new Set());
-    onChanged();
   };
 
   return (
@@ -123,13 +106,13 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={kartu ? 'M4 5h16v14H4zM4 10h16M4 14.5h16M10 5v14' : 'M4 5h16v5H4zM4 14h16v5H4z'} /></svg><span>{kartu ? 'Tabel' : 'Kartu'}</span>
           </button>
         </div>
-        <div className="statuschip" role="group" aria-label="Status temuan">
-          {statusAda.map(n => <button type="button" key={n} aria-pressed={filter === n} onClick={() => { setFilter(n); setHal(0); }}>{n} <span>{fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)}</span></button>)}
-        </div>
+        {!!semuaArea.length && <div className="statuschip" role="group" aria-label="Area rak">
+          {['', ...semuaArea].map(n => <button type="button" key={n} aria-pressed={area === n} onClick={() => { setArea(n); setHal(0); }}>{n ? `Area ${n}` : 'Semua'} <span>{fmt(n ? jumlah[n] || 0 : dasar.length)}</span></button>)}
+        </div>}
       </>}
       <div className="saring" id="panelsaring" hidden={hp && !panel}>
-        <select aria-label="Status" value={filter} onChange={e => { setFilter(e.target.value); setHal(0); }}>
-          {statusAda.map(n => <option key={n} value={n}>{n} ({fmt(n === 'Semua' ? dasar.length : jumlah[n] || 0)})</option>)}
+        <select aria-label="Area" value={area} onChange={e => { setArea(e.target.value); setHal(0); }}>
+          {['', ...semuaArea].map(n => <option key={n} value={n}>{n ? `Area ${n}` : 'Semua area'} ({fmt(n ? jumlah[n] || 0 : dasar.length)})</option>)}
         </select>
         <select aria-label="Periode" value={periode} onChange={e => { setPeriode(+e.target.value); setHal(0); }}>{PERIODE.map((n, i) => <option key={n} value={i}>{n}</option>)}</select>
         <select aria-label="Produk" value={jenisProduk} onChange={e => { setProduk(e.target.value); setHal(0); }}><option value="">Pipa dan Fitting</option><option>Pipa</option><option>Fitting</option></select>
@@ -139,8 +122,8 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
       </div>
       {xm && <p role="status" className="note">{xm}</p>}
       <div id="list">
-        {kartu ? <Kartu rows={tampil} pilih={kelola(user) ? pilih : undefined} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} /> : <Tabel rows={tampil} semua={list} dasar={perStatus} awal={p * ukuran} urut={urut} onUrut={u => { setUrut(u); setHal(0); }} saring={saring} onSaring={v => { setSaring(v); setHal(0); }}
-          pilih={pilih} onPilih={v => { setPilih(v); setYakin(false); }} onBuka={setBuka} tampak={tampak} onTampak={gantiTampak} />}
+        {kartu ? <Kartu rows={tampil} onBuka={setBuka} /> : <Tabel rows={tampil} semua={list} dasar={perArea} awal={p * ukuran} urut={urut} onUrut={u => { setUrut(u); setHal(0); }} saring={saring} onSaring={v => { setSaring(v); setHal(0); }}
+          pilih={pilih} onPilih={setPilih} onBuka={setBuka} tampak={tampak} onTampak={gantiTampak} />}
         {list.length > 25 && (
           <div className="hal" role="navigation" aria-label="Halaman">
             <button disabled={!p} onClick={() => pindah(p - 1)}>Sebelumnya</button>
@@ -152,19 +135,18 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
         {!list.length && (
           <div className="empty">
             <b>{disaring ? 'Tidak ada yang cocok' : 'Belum ada temuan'}</b>
-            <span>{disaring ? 'Ubah kata cari atau pilih status lain.' : 'Temuan yang disimpan akan muncul di sini.'}</span>
+            <span>{disaring ? 'Ubah kata cari atau hapus filter.' : 'Temuan yang disimpan akan muncul di sini.'}</span>
             {!disaring && user.peran === 'PIC' && <><br /><button onClick={onInput}>Input temuan</button></>}
           </div>
         )}
       </div>
-      {!!dipilih.length && (
+      {!kartu && !!dipilih.length && (
         <div className="terpilih" role="region" aria-label="Baris terpilih">
           <p role="status"><b>{fmt(dipilih.length)} dipilih</b><span>Qty {fmt(jumlahPilih.qty)}</span><span>{fmt(jumlahPilih.kg)} kg</span><span>Rp {fmt(jumlahPilih.rp)}</span></p>
           <div>
-            {!!bisaValidasi.length && <button type="button" className="ok" onClick={() => (yakin ? validasi() : setYakin(true))}>{yakin ? `Ya, validasi ${fmt(bisaValidasi.length)}` : `Validasi ${fmt(bisaValidasi.length)}`}</button>}
             <button type="button" onClick={salin}>Salin</button>
             <button type="button" onClick={() => unduh(dipilih)}>Excel</button>
-            <button type="button" onClick={() => { setPilih(new Set()); setYakin(false); }}>Batal</button>
+            <button type="button" onClick={() => setPilih(new Set())}>Batal</button>
           </div>
         </div>
       )}
@@ -259,31 +241,12 @@ export function usePhoto(r: LocalRec) {
 /** Rincian satu baris: semua kolom sheet, foto, dan tindakan sesuai peran. */
 function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onChanged: () => void; tutup: () => void }) {
   const [ref, foto] = usePhoto(r);
-  const [alasan, setAlasan] = useState('');
-  const [wajib, setWajib] = useState(false);
-  const busy = useRef(false);
-  const bisa = kelola(user) && (r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV');
-  async function ubah(status: Status, why = '') {
-    if (busy.current) return;
-    busy.current = true;
-    await ubahStatus(r, user, status, why);
-    onChanged();
-    busy.current = false;
-  }
   return (
     <dialog className="edit detail" ref={d => { if (d && !d.open) d.showModal(); }} onClose={e => { if (e.target === e.currentTarget) tutup(); }}>
       <div className="hd"><h3>{r.item}</h3><button type="button" onClick={tutup}>Tutup</button></div>
-      {lencana(r.status)}
-      {r.alasan && <p className="why">Alasan ditolak: {r.alasan}</p>}
-      {bisa && <>
-        <input className={wajib ? 'why-req' : ''} aria-label="Alasan ditolak" aria-invalid={wajib} placeholder={wajib ? 'Tulis alasan dulu untuk menolak' : 'Alasan jika ditolak'} value={alasan} onChange={e => setAlasan(e.target.value)} />
-        <div className="act">
-          <button type="button" className="del" onClick={() => (alasan.trim() ? ubah('Ditolak', alasan.trim()) : setWajib(true))}>Tolak</button>
-          <button type="button" className="ok" onClick={() => ubah('Tervalidasi')}>Validasi</button>
-        </div>
-      </>}
+      {r.status === 'Ditolak' && <p className="why">Ditolak sebelumnya{r.alasan ? `: ${r.alasan}` : ''}. Tidak dihitung di dashboard.</p>}
       {(user.peran === 'SPV' || kelola(user)) && <Aksi r={r} user={user} onChanged={onChanged} />}
-      <div className="ringkas"><div><small>Qty</small><b>{fmt(+r.qty)} {uom(r.jenis)}</b></div><div><small>Tanggal</small><b>{new Date(r.tgl + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b></div><div><small>Asal</small><b>{r.asal}</b></div></div>
+      <div className="ringkas"><div><small>Qty</small><b>{fmt(+r.qty)} {uom(r.jenis)}</b></div><div><small>Tanggal</small><b>{new Date(r.tgl + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b></div><div><small>{areaRak(r.rak) ? 'Area' : 'Asal'}</small><b>{areaRak(r.rak) || r.asal}</b></div></div>
       <div ref={ref}>{foto ? <img src={foto} alt="Bukti temuan" /> : <p>{r.hasFoto ? 'Foto belum termuat.' : 'Tidak ada foto.'}</p>}</div>
       <dl>{barisSheet(r).map((v, i) => (v ? <div key={SHEET[i]}><dt>{SHEET[i]}</dt><dd>{v}</dd></div> : null))}</dl>
       {(r.log || []).map((x, i) => <p key={i}>{x}</p>)}

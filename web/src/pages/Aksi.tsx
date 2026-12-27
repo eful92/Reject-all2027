@@ -25,7 +25,7 @@ export default function Aksi({ r, user, onChanged }: { r: LocalRec; user: User; 
         <button type="button" onClick={() => setMode('edit')}>Edit</button>
         <button type="button" className="hapus" onClick={() => setMode('hapus')}>Hapus</button>
       </>}
-      {mode === 'edit' && <Edit r={r} tutup={() => setMode('')} simpan={x => simpan(user.peran === 'SPV' ? { ...x, status: 'Menunggu Admin', alasan: '' } : x, 'Diedit')} />}
+      {mode === 'edit' && <Edit r={r} tutup={() => setMode('')} simpan={x => simpan(x, 'Diedit')} />}
     </div>
   );
 }

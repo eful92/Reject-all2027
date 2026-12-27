@@ -667,7 +667,7 @@ dialog.detail .ringkas{display:grid;grid-template-columns:repeat(3,minmax(0,1fr)
   .statuschip button{flex:none;min-height:40px;padding:0 14px;border:0;border-radius:20px;background:#fff;font-size:14px;font-weight:500;white-space:nowrap}
   .statuschip button span{margin-left:2px;color:var(--mut);font-variant-numeric:tabular-nums}
   .statuschip button[aria-pressed=true]{background:var(--head);color:#fff}.statuschip button[aria-pressed=true] span{color:#cfddd9}
-  #p1 .saring{padding:12px;border-radius:18px;background:#fff}#p1 .saring select[aria-label=Status]{display:none}
+  #p1 .saring{padding:12px;border-radius:18px;background:#fff}#p1 .saring select[aria-label=Area]{display:none}
   #p1 .saring>*{min-height:48px;border-radius:13px;font-size:15px}#p1 .saring>:last-child:nth-child(odd){grid-column:auto}
   .bentuk{display:flex;align-items:center;justify-content:space-between;margin-bottom:8px;padding-left:4px}.bentuk>span{font-size:14px;font-weight:600}
   .bentuk>div{display:flex;padding:3px;border-radius:13px;background:#e1e8e6}
@@ -823,3 +823,4 @@ dialog.detail>p{margin:4px 0;font-size:13px;color:var(--mut)}
   #p2 .itemtabel .tr{grid-template-columns:repeat(12,minmax(0,1fr)) 36px;padding-bottom:8px;margin-bottom:8px}
   .go,.act .ok{min-height:40px}.simpan{margin-top:8px}
 }
+.badge.area{background:#e0ece8;color:var(--head)}.badge.area::before{content:none}

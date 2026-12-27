@@ -199,12 +199,14 @@ with sync_playwright() as p:
         ctx, pg = buka()
     masuk(pg, 'SPV Cibitung')
     expect(pg.locator('tr[data-s]')).to_have_count(3)
-    # SPV tidak memvalidasi; SPV mengedit dan menghapus
-    pg.locator('tr[data-s="Menunggu SPV"]').click()
+    # tanpa validasi: data lama pun langsung sah; SPV bisa mengedit dan menghapus
+    expect(pg.locator('tr[data-s="Tervalidasi"]')).to_have_count(3)
+    pg.locator('tr[data-s]', has_text='ITEM LAMA').click()
     expect(pg.locator('.detail .act')).to_have_count(0)
     pg.locator('.detail .aksi').get_by_role('button', name='Edit').click()
     pg.locator('dialog.edit').get_by_role('button', name='Simpan perubahan').click()
-    expect(pg.locator('tr[data-s="Menunggu Admin"]')).to_have_count(3)
+    expect(pg.locator('dialog.edit:not(.detail)')).to_have_count(0)
+    expect(pg.locator('tr[data-s="Tervalidasi"]')).to_have_count(3)
     pg.locator('.detail .aksi').get_by_role('button', name='Hapus').click()
     pg.locator('.detail .aksi').get_by_role('button', name='Batal').click()
     pg.locator('.detail .hd button').click()
@@ -215,13 +217,13 @@ with sync_playwright() as p:
     pg.locator('summary', has_text='Ekspor CSV').click()
     expect(pg.locator('#csv')).to_have_value(__import__('re').compile('ITEM LAMA'))
 
-    # Admin: validasi, master, baris kosong tidak tersimpan, dashboard
+    # Admin: tidak ada tombol validasi, master, baris kosong tidak tersimpan, dashboard
     masuk(pg, 'Admin', 'rahasia-admin')
-    expect(pg.locator('tr[data-s="Menunggu Admin"]')).to_have_count(3)
-    pg.locator('tr[data-s="Menunggu Admin"]').first.click()
-    pg.locator('.detail .act .ok').click()
+    expect(pg.locator('tr[data-s]')).to_have_count(3)
+    pg.locator('tr[data-s]').first.click()
+    expect(pg.locator('.detail .aksi')).to_be_visible()
+    expect(pg.locator('.detail')).not_to_contain_text('Validasi')
     pg.locator('.detail .hd button').click()
-    expect(pg.locator('tr[data-s="Tervalidasi"]')).to_have_count(1)
     tab(pg, 'Setting')
     for nama in ('PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak', 'Jenis item'):
         pg.locator('.tabs').get_by_role('button', name=nama, exact=True).click()
@@ -237,7 +239,8 @@ with sync_playwright() as p:
     dash = pg.frame_locator('#dash')
     expect(dash.locator('#rowinfo')).to_have_text('3 dari 3 baris')
     expect(dash.locator('#tigaQty')).to_have_text('6')  # batang: 3 (data lama) + 2 + 1
-    expect(dash.locator('#quality')).to_contain_text('Dari temuan di aplikasi')
+    expect(dash.locator('#content')).to_contain_text('Catatan Temuan')
+    expect(dash.locator('#content')).to_contain_text('Reject per Lokasi')
     assert pg.evaluate('document.documentElement.scrollWidth') <= 390
     assert dash.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar di HP'
 
@@ -270,15 +273,15 @@ with sync_playwright() as p:
 
     # Data contoh: bisa diisi, tampil di dashboard, dan dihapus tanpa menyentuh data lain
     if not ONLINE:
-        asli = pg.locator('[aria-label="Status"] option').first.text_content()
+        asli = pg.locator('[aria-label="Area"] option').first.text_content()
         pg.locator('summary', has_text='Data contoh').click()
         pg.get_by_role('button', name='Isi data contoh').click()
-        expect(pg.locator('[aria-label="Status"] option').first).not_to_have_text(asli)
+        expect(pg.locator('[aria-label="Area"] option').first).not_to_have_text(asli)
         tab(pg, 'Dashboard')
         expect(pg.frame_locator('#dash').locator('#rowinfo')).not_to_have_text('4 dari 4 baris')
         tab(pg, 'Data')  # panel tetap terbuka karena tab tidak dipasang ulang
         pg.get_by_role('button', name='Hapus data contoh').click()
-        expect(pg.locator('[aria-label="Status"] option').first).to_have_text(asli)
+        expect(pg.locator('[aria-label="Area"] option').first).to_have_text(asli)
 
     if ONLINE:
         # ganti sandi sendiri, lalu masuk dengan sandi baru di HP yang belum pernah dipakai
@@ -394,7 +397,7 @@ with sync_playwright() as p:
         expect(p5.locator('#artikel')).to_have_value('A1')
 
     if not ONLINE:
-        # tabel Data ala Excel: filter pilih nilai, urut, atur kolom, pilih baris, validasi massal
+        # tabel Data ala Excel: filter pilih nilai, urut, atur kolom, pilih baris
         for lebar in (390, 1280):
             ctx6, p6 = buka()
             p6.set_viewport_size({'width': lebar, 'height': 900})
@@ -420,17 +423,17 @@ with sync_playwright() as p:
             p6.get_by_role('button', name='Hapus filter Plant').click()
             expect(alat).to_have_text('150 baris')
             # cari di menu = hanya yang cocok yang dipakai
-            p6.get_by_role('button', name='Urutkan dan filter Status').click()
-            menu.get_by_label('Cari nilai').fill('menunggu admin')
+            p6.get_by_role('button', name='Urutkan dan filter Defect').click()
+            menu.get_by_label('Cari nilai').fill('retak')
             menu.get_by_label('Cari nilai').press('Enter')
-            expect(p6.locator('#p1 tbody')).not_to_contain_text('Tervalidasi')
+            expect(p6.locator('#p1 tbody')).not_to_contain_text('Penyok')
             p6.get_by_label('Pilih baris 1', exact=True).check()
             p6.get_by_label('Pilih baris 2', exact=True).check()
             bar = p6.locator('.terpilih')
             expect(bar).to_contain_text('2 dipilih')
             expect(p6.locator('dialog.detail')).to_have_count(0)  # centang tidak membuka rincian
-            bar.get_by_role('button', name='Validasi 2').click()
-            bar.get_by_role('button', name='Ya, validasi 2').click()
+            expect(bar.get_by_role('button', name='Validasi')).to_have_count(0)
+            bar.get_by_role('button', name='Batal').click()
             expect(bar).to_have_count(0)
             p6.get_by_role('button', name='Atur kolom').click()
             menu.get_by_label('Uom', exact=True).uncheck()
@@ -467,7 +470,7 @@ with sync_playwright() as p:
         ctx7.close()
 
     if not ONLINE:
-        # HP: dock, tampilan kartu, chip status, panel saringan, validasi massal dari kartu
+        # HP: dock, tampilan kartu, chip area, panel saringan, peta area di dashboard
         for lebar in (320, 390):
             ctx8, p8 = buka()
             p8.set_viewport_size({'width': lebar, 'height': 700})
@@ -488,21 +491,37 @@ with sync_playwright() as p:
             bar, dock = p8.locator('#p0 .bar').bounding_box(), p8.locator('nav').bounding_box()
             assert bar['y'] + bar['height'] <= dock['y'], 'bilah simpan menimpa dock'
             masuk(p8, 'Admin')
-            p8.locator('.statuschip button', has_text='Menunggu Admin').click()
-            expect(p8.locator('.kartu li:not([data-s="Menunggu Admin"])')).to_have_count(0)
+            p8.locator('.statuschip button', has_text='Area A').click()
             n = p8.locator('.kartu li').count()
+            assert n and p8.locator('.kartu .badge.area').all_text_contents() == ['Area A'] * n
             p8.locator('.tombolsaring').click()
-            p8.select_option('select[aria-label=Produk]', 'Pipa')
+            p8.select_option('select[aria-label="Saring plant"]', 'Plant Cibitung')
             expect(p8.locator('.tombolsaring i')).to_have_text('1')
             assert 0 < p8.locator('.kartu li').count() < n
             p8.get_by_role('button', name='Hapus filter').click()
             expect(p8.locator('.kartu li')).to_have_count(n)
             p8.locator('.tombolsaring').click()
-            for i in (0, 1):
-                p8.locator('.kartu input[type=checkbox]').nth(i).check()
-            p8.locator('.terpilih .ok').click()
-            p8.locator('.terpilih .ok').click()
-            expect(p8.locator('.kartu li')).to_have_count(n - 2)
+            # dashboard: jumlah di peta area + tanpa lokasi = total; ketuk area menyaring
+            tab(p8, 'Dashboard')
+            d8 = p8.frame_locator('#dash')
+            angka = lambda t: int(__import__('re').sub(r'\D', '', t))
+            semua = angka(d8.locator('#tigaQty').inner_text())
+            peta = [angka(t) for t in d8.locator('.area strong').all_inner_texts()]
+            assert sum(peta) + angka(d8.locator('.area__info').inner_text().split('tanpa')[0]) == semua, (peta, semua)
+            d8.locator('.area', has_text='A').first.click()
+            expect(d8.locator('.area[aria-pressed=true]').first).to_be_visible()
+            assert angka(d8.locator('#tigaQty').inner_text()) < semua
+            d8.locator('.area[aria-pressed=true]').first.click()
+            expect(d8.locator('#tigaQty')).to_have_text(f'{semua:,}'.replace(',', '.'))
+            assert d8.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar'
+            d8.get_by_role('button', name='Lihat tabel rinci').click()
+            expect(d8.locator('#content')).to_contain_text('Detail Data')
+            for peran in ('Manager', 'SPV QA', 'SPV Cibitung'):
+                masuk(p8, peran)
+                tab(p8, 'Dashboard')
+                expect(p8.frame_locator('#dash').locator('#content')).to_contain_text('Reject per Lokasi')
+            masuk(p8, 'Admin')
+            tab(p8, 'Data')
             p8.locator('.kartu li>button').first.click()
             p8.locator('dialog.detail').evaluate('d => Promise.all(d.getAnimations().map(a => a.finished))')
             kotak = p8.locator('dialog.detail').bounding_box()

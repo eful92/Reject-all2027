@@ -1,6 +1,6 @@
 /* Definisi kolom tabel Data: satu tempat untuk judul pendek, jenis nilai, dan susunan ringkas.
    Menambah atau mengurangi kolom tampilan cukup dari file ini. */
-import { barisSheet, fmt, SHEET, type Rec } from './domain';
+import { areaRak, barisSheet, fmt, SHEET, type Rec } from './domain';
 
 export type Jenis = 'teks' | 'angka' | 'tanggal';
 export type Kolom = { id: string; judul: string; jenis: Jenis; i: number };
@@ -8,15 +8,15 @@ export type Kolom = { id: string; judul: string; jenis: Jenis; i: number };
 const PENDEK: Record<string, string> = { 'Nama Item': 'Item', 'Tanggal temuan': 'Tanggal', 'Jumlah Pipa Reject': 'Qty', 'Jenis defect': 'Defect', 'Lokasi temuan': 'Plant', 'Total Harga': 'Total (Rp)', 'Harga': 'Harga (Rp)', 'Nama yang menemukan': 'PIC', 'Berat': 'Berat (kg)', 'Total Berat': 'Total berat (kg)' };
 const ANGKA = ['Berat', 'Total Berat', 'Jumlah Pipa Reject', 'Harga', 'Total Harga'];
 const TANGGAL = ['Timestamp', 'Tanggal temuan', 'Tgl Pengiriman', 'Tgl Sampai'];
-export const KOLOM: Kolom[] = [...SHEET, 'Status'].map((id, i) => ({ id, i, judul: PENDEK[id] || id, jenis: ANGKA.includes(id) ? 'angka' : TANGGAL.includes(id) ? 'tanggal' : 'teks' }));
-export const RINGKAS = ['Nama Item', 'Jumlah Pipa Reject', 'Uom', 'Tanggal temuan', 'Jenis defect', 'Lokasi temuan', 'Status', 'Total Harga', 'Nama yang menemukan'];
+export const KOLOM: Kolom[] = [...SHEET, 'Area'].map((id, i) => ({ id, i, judul: PENDEK[id] || id, jenis: ANGKA.includes(id) ? 'angka' : TANGGAL.includes(id) ? 'tanggal' : 'teks' }));
+export const RINGKAS = ['Nama Item', 'Jumlah Pipa Reject', 'Uom', 'Tanggal temuan', 'Jenis defect', 'Lokasi temuan', 'Area', 'Total Harga', 'Nama yang menemukan'];
 export const kolom = (id: string) => KOLOM.find(k => k.id === id)!;
 
 const ingat = new WeakMap<Rec, string[]>();
-/** Nilai satu baris sesuai susunan sheet + status, dihitung sekali per record. */
+/** Nilai satu baris sesuai susunan sheet + area, dihitung sekali per record. */
 export function nilaiBaris(r: Rec) {
   let v = ingat.get(r);
-  if (!v) ingat.set(r, (v = [...barisSheet(r), r.status]));
+  if (!v) ingat.set(r, (v = [...barisSheet(r), areaRak(r.rak)]));
   return v;
 }
 const desimal = (v: string) => +v.replace(',', '.') || 0;

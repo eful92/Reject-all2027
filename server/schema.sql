@@ -11,6 +11,10 @@ CREATE TABLE IF NOT EXISTS records (
 -- database yang sudah ada: perbarui daftar status
 ALTER TABLE records DROP CONSTRAINT IF EXISTS records_status_check;
 ALTER TABLE records ADD CONSTRAINT records_status_check CHECK (status IN ('Menunggu SPV','Menunggu Admin','Tervalidasi','Ditolak','Dihapus'));
+-- alur validasi dihapus: temuan yang masih menunggu menjadi sah. Tiap baris mendapat rev sendiri supaya terkirim ke semua HP.
+WITH w AS (SELECT uid, row_number() OVER (ORDER BY rev, uid) AS n FROM records WHERE status LIKE 'Menunggu%'),
+     c AS (UPDATE counter SET rev = rev + (SELECT count(*) FROM w) WHERE id = 1 AND EXISTS (SELECT 1 FROM w) RETURNING rev)
+UPDATE records r SET status = 'Tervalidasi', rev = c.rev - (SELECT count(*) FROM w) + w.n FROM w, c WHERE r.uid = w.uid;
 CREATE INDEX IF NOT EXISTS records_rev ON records (rev);
 CREATE INDEX IF NOT EXISTS records_plant_rev ON records (plant, rev);
 CREATE INDEX IF NOT EXISTS records_oleh_rev ON records (oleh, rev);

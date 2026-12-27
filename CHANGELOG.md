@@ -1,5 +1,9 @@
 # Changelog
 
+- 2026-12-27: **Tanpa validasi**: temuan langsung sah begitu disimpan; Tolak/Validasi dan kolom Status dihapus. Temuan lama yang masih menunggu otomatis menjadi sah. Edit dan hapus oleh SPV/Admin tetap ada dan tercatat di riwayat.
+- 2026-12-27: **Dashboard memakai isi mode TV** untuk semua peran: KPI, catatan otomatis, tren, pareto defect, perbandingan. Tabel rinci dibuka lewat tombol.
+- 2026-12-27: **Reject per lokasi**: area = huruf depan rak (`A1-B1` → Area A). Ada peta area di dashboard dan mode TV, chip area di Data, dan kolom Area di tabel dan Excel.
+
 - 2026-12-27: **Tampilan compact** di semua layar: form berlabel samping (desktop dua kolom), daftar temuan dua baris rapat, rincian dua kolom, Setting dan Dashboard lebih padat. Tombol utama di HP tetap minimal 44 px.
 
 - 2026-12-27: Master item dan jenis defect kini diambil **otomatis** dari Google Sheet (tiap 5 menit saat aplikasi dipakai). Login, user, dan setelan lain tetap di Supabase. Inputan yang gagal terkirim ke Sheet ikut disusulkan.

@@ -6,7 +6,7 @@ Tes versi baru: `npm ci` di `web/` dan `server/`, `npm test` di `server/` (Postg
 
 Form temuan reject pipa dan fitting per plant. Satu file HTML, tanpa build: buka `form-reject_versi_4.html` di browser.
 
-Peran: PIC (input), SPV (validasi tahap 1), Admin (validasi tahap 2 dan master data), Manager (dashboard).
+Peran: PIC (input), SPV (edit dan hapus di plant-nya), Admin (semua data dan master), SPV QA (reject Produksi), Manager (dashboard), Teknisi (sambungan). Tidak ada tahap validasi: temuan langsung sah.
 
 Pada versi lama, data disimpan di `localStorage` perangkat, tanpa server, login, atau sinkronisasi antar HP. Versi `web/` bisa memakai server di `server/` untuk login dan sinkronisasi.
 

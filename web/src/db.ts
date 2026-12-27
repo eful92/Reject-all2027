@@ -39,7 +39,7 @@ async function write(src: Backup) {
     const uid = r.uid || `legacy-${r.id}-${r.oleh || r.pic}`; // stabil: impor ulang tidak menggandakan
     let foto: Blob | undefined;
     try { if (foto64) foto = dataUrlBlob(foto64); } catch { /* foto rusak: record tetap dipindah */ }
-    return { rec: { ...r, uid, status: r.status || 'Menunggu SPV', oleh: r.oleh || r.pic, hasFoto: !!foto } as LocalRec, foto };
+    return { rec: { ...r, uid, status: r.status || 'Tervalidasi', oleh: r.oleh || r.pic, hasFoto: !!foto } as LocalRec, foto };
   });
   const tx = d.transaction(['kv', 'records', 'photos'], 'readwrite');
   let baru = 0;
@@ -88,5 +88,5 @@ export async function restore(text: string) {
 export const getMaster = async () => normalizeMaster((await (await db).get('kv', 'master')) as Master);
 export const putKv = async (k: string, v: unknown) => { await (await db).put('kv', v, k); };
 export const getKv = async <T>(k: string) => (await (await db).get('kv', k)) as T | undefined;
-export const allRecords = async () => (await (await db).getAll('records')).map(r => ({ ...r, jenis: namaJenis(r.jenis) })).sort((a, b) => b.id - a.id);
+export const allRecords = async () => (await (await db).getAll('records')).map(r => ({ ...r, jenis: namaJenis(r.jenis), status: r.status.startsWith('Menunggu') ? 'Tervalidasi' as const : r.status })).sort((a, b) => b.id - a.id);
 export const getPhoto = async (uid: string) => (await db).get('photos', uid);

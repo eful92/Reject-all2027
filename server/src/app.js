@@ -326,7 +326,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       const u = await auth(req);
       need(u.peran === 'PIC', 403, 'Hanya PIC yang menginput temuan');
       const rec = await json(req);
-      await insert({ ...rec, pic: u.nama }, { plant: u.plant, oleh: u.nama, status: 'Menunggu Admin', log: [], alasan: '' });
+      await insert({ ...rec, pic: u.nama }, { plant: u.plant, oleh: u.nama, status: 'Tervalidasi', log: [], alasan: '' }); // tanpa validasi: langsung sah
       await susul();
       return {};
     }],
@@ -334,24 +334,22 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need(kelola(await auth(req)), 403, 'Khusus Admin');
       const rec = await json(req);
       need(STATUS.includes(rec.status), 400, 'Status tidak valid');
-      await insert(rec, { plant: text(rec.plant), oleh: text(rec.oleh || rec.pic), status: rec.status, log: Array.isArray(rec.log) ? rec.log.slice(0, 50).map(x => text(x)) : [], alasan: text(rec.alasan, 500) });
+      await insert(rec, { plant: text(rec.plant), oleh: text(rec.oleh || rec.pic), status: rec.status.startsWith('Menunggu') ? 'Tervalidasi' : rec.status, log: Array.isArray(rec.log) ? rec.log.slice(0, 50).map(x => text(x)) : [], alasan: text(rec.alasan, 500) });
       await susul();
       return {};
     }],
     ['POST', /^\/records\/([^/]+)\/status$/, async (req, [, uid]) => {
       const u = await auth(req);
-      const { status, alasan } = await json(req, 2000);
-      const hapus = status === 'Dihapus';
-      need(kelola(u) || (u.peran === 'SPV' && hapus), 403, 'Peran ini tidak bisa memvalidasi');
-      need(hapus || status === 'Ditolak' || status === 'Tervalidasi', 400, 'Status tidak valid');
-      need(status !== 'Ditolak' || String(alasan || '').trim(), 400, 'Alasan wajib diisi');
+      const { status } = await json(req, 2000);
+      need(kelola(u) || u.peran === 'SPV', 403, 'Peran ini tidak bisa menghapus');
+      // 409: aplikasi versi lama membuang antrean validasinya, bukan mencoba terus
+      need(status === 'Dihapus', 409, 'Validasi sudah tidak dipakai. Perbarui aplikasi.');
       await write(async (c, rev) => {
         const r = (await c.query('SELECT plant, oleh, status, data FROM records WHERE uid=$1 FOR UPDATE', [uid])).rows[0];
         need(r && visible(u, r), 403, 'Temuan tidak ditemukan');
         if (r.status === status) return; // kiriman ulang setelah koneksi putus
-        need(hapus || r.status === 'Menunggu Admin' || r.status === 'Menunggu SPV', 409, `Temuan sudah berstatus ${r.status}`);
         const log = [...(r.data.log || []), `${u.nama}: ${status} (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
-        await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, { ...r.data, log, alasan: text(alasan, 500) }]);
+        await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, { ...r.data, log }]);
       });
       await susul();
       return {};
@@ -370,9 +368,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         for (const k of ['tgl', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna']) if (k in rec) data[k] = text(rec[k]);
         for (const k of ['tgl', 'item', 'defect', 'kategori', 'qty']) need(data[k], 400, `Isian ${k} kosong`);
         data.log = [...(r.data.log || []), `${u.nama}: Diedit (${new Date().toLocaleString('id-ID', { timeZone: 'Asia/Jakarta' })})`];
-        const status = u.peran === 'SPV' ? 'Menunggu Admin' : r.status;
-        if (u.peran === 'SPV') data.alasan = '';
-        await c.query('UPDATE records SET status=$2, rev=$3, data=$4 WHERE uid=$1', [uid, status, rev, data]);
+        await c.query('UPDATE records SET rev=$2, data=$3 WHERE uid=$1', [uid, rev, data]);
       });
       await susul();
       return {};

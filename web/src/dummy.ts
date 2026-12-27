@@ -1,6 +1,6 @@
 // Data contoh untuk mencoba tampilan. Semua uid diawali "dummy-" supaya bisa dihapus bersih.
 import { db, type LocalRec } from './db';
-import { P, type Status } from './domain';
+import { P } from './domain';
 
 export const isDummy = (r: { uid: string }) => r.uid.startsWith('dummy-');
 const ITEMS = [ // nama, jenis, harga, berat kg
@@ -27,13 +27,12 @@ export function buatDummy(jumlah = 150, kini = new Date()): LocalRec[] {
     const p = acak(5) < 3 ? 0 : 1; // Cibitung sedikit lebih banyak
     const pic = ['Nama PIC Cbt', 'Nama PIC LA'][p];
     const qty = 1 + acak(12);
-    const status: Status = pilih(['Tervalidasi', 'Tervalidasi', 'Tervalidasi', 'Tervalidasi', 'Menunggu Admin', 'Menunggu Admin', 'Ditolak'] as const);
     const antar = asal === 'Antar Site';
     return {
-      uid: `dummy-${i}`, id: +d + i, oleh: pic, pic, status, alasan: status === 'Ditolak' ? 'Contoh: foto kurang jelas' : '',
+      uid: `dummy-${i}`, id: +d + i, oleh: pic, pic, status: 'Tervalidasi',
       tgl, asal, plant: P[p], jenis, item, defect: pilih(DEFECT), kategori: antar ? 'Antar Site' : pilih(KATEGORI),
       qty: String(qty), harga: fmt(harga), total: fmt(harga * qty), tonase: fmt((berat * qty) / 1000),
-      warna: fitting || antar ? '' : pilih(['CONTOH Merah', 'CONTOH Biru']), rak: fitting || antar ? '' : `CONTOH Rak A-0${1 + acak(4)}`,
+      warna: fitting || antar ? '' : pilih(['CONTOH Merah', 'CONTOH Biru']), rak: fitting || antar ? '' : `CONTOH Rak ${pilih(['A', 'A', 'A', 'B', 'B', 'C', 'D'])}${1 + acak(4)}-${pilih(['A', 'B', 'C'])}1`,
       asalplant: antar ? P[1 - p] : '', nosj: antar ? `SJ-${1000 + acak(9000)}` : '', tglkirim: antar ? tgl : '', tglsampai: antar ? tgl : '',
       tumpak: fitting || antar ? '' : String(1000 + acak(9000)),
       boxid: fitting ? `BOX-${10000 + i}` : '', artikel: fitting ? `ART-${item.includes('Tee') ? 'T100' : 'E200'}` : '',

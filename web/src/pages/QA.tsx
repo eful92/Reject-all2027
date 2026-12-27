@@ -1,10 +1,11 @@
 import { useState } from 'react';
 import type { LocalRec } from '../db';
+import { areaRak } from '../domain';
 import { usePhoto } from './Data';
 
 const PER_HALAMAN = 25;
 /* Urutan kolom = urutan pemeriksaan QA: lokasi, jenis defect, nomor tumpak, coretan. */
-const KOLOM = ['Lokasi temuan', 'Jenis defect', 'No. Tumpak', 'Coretan', 'Nama item', 'Qty', 'Tanggal', 'Status', 'Foto'];
+const KOLOM = ['Lokasi temuan', 'Area', 'Jenis defect', 'No. Tumpak', 'Coretan', 'Nama item', 'Qty', 'Tanggal', 'Foto'];
 
 function Foto({ r }: { r: LocalRec }) {
   const [ref, url] = usePhoto(r);
@@ -40,7 +41,7 @@ export default function QA({ records }: { records: LocalRec[] }) {
           <thead><tr>{KOLOM.map(k => <th key={k}>{k}</th>)}</tr></thead>
           <tbody>
             {list.slice(p * PER_HALAMAN, (p + 1) * PER_HALAMAN).map(r => {
-              const isi = [<>{r.plant}{r.rak && <small>{r.rak}</small>}</>, r.defect, r.tumpak || '-', r.warna || '-', r.item, r.qty, r.tgl.split('-').reverse().join('/'), r.status, <Foto r={r} />];
+              const isi = [<>{r.plant}{r.rak && <small>{r.rak}</small>}</>, areaRak(r.rak) || '-', r.defect, r.tumpak || '-', r.warna || '-', r.item, r.qty, r.tgl.split('-').reverse().join('/'), <Foto r={r} />];
               return <tr key={r.uid}>{isi.map((v, i) => <td key={i}>{v}</td>)}</tr>;
             })}
           </tbody>

@@ -47,7 +47,7 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   let got = (await call(budi, 'GET', '/records?since=0')).body;
   assert.equal(got.rows.length, 1);
   // server tidak percaya plant, pic, status dari klien
-  assert.deepEqual([got.rows[0].plant, got.rows[0].pic, got.rows[0].status], ['Plant Cibitung', 'Budi', 'Menunggu Admin']);
+  assert.deepEqual([got.rows[0].plant, got.rows[0].pic, got.rows[0].status], ['Plant Cibitung', 'Budi', 'Tervalidasi']);
   assert.equal((await call(sari, 'GET', '/records?since=0')).body.rows.length, 0);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows.length, 0);
 
@@ -66,19 +66,17 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(budi, 'PUT', ubah, { qty: '9' })).status, 403);
   assert.equal((await call(spvC, 'PUT', ubah, { qty: '5', plant: 'Plant Lemah Abang' })).status, 200);
   const sesudah = (await call(spvC, 'GET', '/records')).body.rows[0];
-  assert.deepEqual([sesudah.qty, sesudah.plant, sesudah.status], ['5', 'Plant Cibitung', 'Menunggu Admin']);
-  assert.equal((await call(spvC, 'POST', st, { status: 'Tervalidasi' })).status, 403);
+  assert.deepEqual([sesudah.qty, sesudah.plant, sesudah.status], ['5', 'Plant Cibitung', 'Tervalidasi']);
   assert.equal((await call(spvL, 'POST', st, { status: 'Dihapus' })).status, 403);
   assert.equal((await call(budi, 'POST', st, { status: 'Dihapus' })).status, 403);
-  assert.equal((await call(admin, 'POST', st, { status: 'Ditolak', alasan: ' ' })).status, 400);
-  assert.equal((await call(admin, 'POST', st, { status: 'Tervalidasi' })).status, 200);
-  assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Tervalidasi');
+  // validasi sudah tidak ada: 409 supaya aplikasi lama membuang antreannya
+  for (const status of ['Ditolak', 'Tervalidasi']) assert.equal((await call(admin, 'POST', st, { status, alasan: 'x' })).status, 409);
 
   assert.equal((await call(spvC, 'POST', st, { status: 'Dihapus' })).status, 200);
   assert.equal((await call(admin, 'PUT', ubah, { qty: '1' })).status, 409);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Dihapus');
 
-  // SPV QA hanya melihat asal Produksi dan tidak bisa memvalidasi
+  // SPV QA hanya melihat asal Produksi dan tidak bisa menghapus
   const m2 = (await call(admin, 'GET', '/master')).body;
   const putRes = await call(admin, 'PUT', '/master', { version: m2.version, master: { ...m2.master, users: m2.master.users + '\nQa|SPV QA|Plant Cibitung' } });
   assert.equal(putRes.status, 200);
@@ -88,7 +86,7 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   const lihat = (await call(qa, 'GET', '/records')).body.rows;
   assert.equal(lihat.length, semua.filter(r => r.asal === 'Produksi').length);
   assert.ok(lihat.every(r => r.asal === 'Produksi'));
-  if (semua.length) assert.equal((await call(qa, 'POST', `/records/${semua[0].uid}/status`, { status: 'Tervalidasi' })).status, 403);
+  if (semua.length) assert.equal((await call(qa, 'POST', `/records/${semua[0].uid}/status`, { status: 'Dihapus' })).status, 403);
 
   // ganti sandi mencabut sesi lama user itu saja
   const budi2 = await login('Budi', 'sandi-Budi-1');
@@ -444,4 +442,20 @@ test('master diambil otomatis dari Sheet saat aplikasi sinkron', async t => {
   assert.equal((await call(admin, 'POST', '/teknis/master')).status, 403);
   assert.equal((await call(tek, 'POST', '/teknis/master')).body.berubah, true);
   assert.equal((await call(admin, 'GET', '/master?have=0')).body.master.plant.P.item, 'Pipa Standart|Pipa B||5|');
+});
+
+test('schema: temuan yang masih menunggu validasi menjadi sah dan terkirim ke HP', async () => {
+  const opsi = { databaseUrl: process.env.DATABASE_URL, adminPassword: 'rahasia-admin' };
+  let app = await createApp(opsi);
+  await app.pool.query('TRUNCATE photos, records, kv, config; UPDATE counter SET rev=10');
+  for (const [uid, status, rev] of [['a', 'Menunggu Admin', 3], ['b', 'Menunggu SPV', 2], ['c', 'Ditolak', 4], ['d', 'Tervalidasi', 5]])
+    await app.pool.query("INSERT INTO records (uid, plant, oleh, status, rev, data) VALUES ($1,'P','x',$2,$3,'{}')", [uid, status, rev]);
+  await app.close();
+  for (let i = 0; i < 2; i++) { // aman diulang
+    app = await createApp(opsi);
+    const r = (await app.pool.query('SELECT uid, status, rev::int FROM records ORDER BY uid')).rows.map(x => [x.uid, x.status, x.rev]);
+    assert.deepEqual(r, [['a', 'Tervalidasi', 12], ['b', 'Tervalidasi', 11], ['c', 'Ditolak', 4], ['d', 'Tervalidasi', 5]]);
+    assert.equal((await app.pool.query('SELECT rev::int FROM counter')).rows[0].rev, 12);
+    await app.close();
+  }
 });

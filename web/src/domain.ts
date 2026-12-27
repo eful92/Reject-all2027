@@ -169,6 +169,8 @@ export const produk = (r: { jenis: string; item: string }) =>
   isBox(r.jenis) || r.jenis === 'PPSU' || (r.jenis === 'Kelox' && !pipa(['', r.item])) ? 'Fitting' : 'Pipa';
 export const toCsv = (list: Rec[]) => [SHEET, ...list.map(barisSheet)].map(b => b.map(csvCell).join(',')).join('\n');
 
+/** Area = huruf depan kode rak: "A1-B1" -> A. Kata "Rak" dan kode plant di depannya diabaikan. */
+export const areaRak = (rak?: string) => (/^[A-Z]/.exec((rak || '').toUpperCase().replace(/^\s*(CONTOH\s+)?(RAK\s+)?((CBT|LA)\s+)?/, '')) || [''])[0];
 export const today = () => { const n = new Date(); return new Date(+n - n.getTimezoneOffset() * 6e4).toISOString().slice(0, 10); };
 export const newUid = () => crypto.randomUUID?.() ?? `${Date.now().toString(36)}-${Array.from(crypto.getRandomValues(new Uint32Array(3)), n => n.toString(36)).join('')}`;
 

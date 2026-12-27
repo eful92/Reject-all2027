@@ -13,7 +13,6 @@ type Props = {
   tampak: Kolom[]; onTampak: (id: string[]) => void;
 };
 
-const lencana = (s: string) => <span className={'badge s' + s.replace(/ /g, '')}>{s}</span>;
 const kelas = (k: Kolom) => (k.id === 'Nama Item' ? 'nama' : k.jenis === 'angka' ? 'n' : undefined);
 const tutupDiLuar = (e: React.MouseEvent<HTMLDialogElement>) => { if (e.target === e.currentTarget) e.currentTarget.close(); };
 const buka = (d: HTMLDialogElement | null) => { if (d && !d.open) d.showModal(); };
@@ -74,7 +73,7 @@ export default function Tabel({ rows, semua, dasar, awal, urut, onUrut, saring, 
                     <label><input type="checkbox" aria-label={`Pilih baris ${awal + n + 1}`} checked={pilih.has(r.uid)} onChange={() => ganti(r.uid)} /><span>{awal + n + 1}</span></label>
                   </th>
                   {tampak.map((k, i) => {
-                    const t = k.id === 'Status' ? lencana(r.status) : tampil(k, isi[k.i]);
+                    const t = tampil(k, isi[k.i]);
                     // sel pertama berupa tombol supaya rincian bisa dibuka lewat keyboard
                     return <td key={k.id} className={kelas(k)}>{i ? t : <button type="button" className="rinci" aria-label={`Rincian baris ${awal + n + 1}`}>{t}</button>}</td>;
                   })}

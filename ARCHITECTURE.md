@@ -14,7 +14,9 @@ Master berupa teks: satu baris per entri, kolom dipisah `|`.
 
 ## Status temuan
 
-Menunggu SPV → Menunggu Admin → Tervalidasi. SPV atau Admin dapat menolak (status Ditolak, wajib beralasan).
+Temuan langsung sah (`Tervalidasi`) begitu disimpan. SPV dan Admin dapat mengedit atau menghapus; hapus hanya menandai (`Dihapus`). Status `Ditolak` hanya ada pada data lama dan tidak dihitung di dashboard.
+
+Area = huruf depan kode rak (`areaRak` di `web/src/domain.ts` dan dashboard): `A1-B1` → A.
 
 ## API dan database
 
@@ -40,9 +42,9 @@ File statis; bisa ditaruh di hosting statis apa pun.
 |---|---|---|
 | Login, sandi, sesi, user, plant, PIC, rak, coretan | Supabase | diatur di Setting |
 | Master item dan jenis defect | Google Sheet (`Master`, `Jenis_defect`) | diambil otomatis tiap 5 menit saat aplikasi dipakai; Supabase menyimpan salinannya |
-| Inputan temuan | Google Sheet (`Data`) | ditulis otomatis; Supabase menyimpan salinan kerja untuk offline, validasi, dan hak akses |
+| Inputan temuan | Google Sheet (`Data`) | ditulis otomatis; Supabase menyimpan salinan kerja untuk offline, edit, dan hak akses |
 
-Perubahan baris di sheet `Data` tidak kembali ke aplikasi: edit dan validasi dilakukan di aplikasi.
+Perubahan baris di sheet `Data` tidak kembali ke aplikasi: edit dan hapus dilakukan di aplikasi.
 
 | Bagian | Isi |
 |---|---|
