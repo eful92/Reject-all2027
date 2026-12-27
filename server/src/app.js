@@ -82,7 +82,7 @@ export function driveClient(url, kunci) {
 export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', adminPassword, allowOrigin, migrate = true, poolSize = 10, driveUrl, driveKey, polaScript = SCRIPT_URL }) {
   const driveEnv = driveClient(driveUrl, driveKey);
   // query_timeout (sisi klien) dipakai karena pooler Supabase tidak meneruskan statement_timeout
-  const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000 });
+  const pool = new pg.Pool({ ...pgConfig(databaseUrl), max: poolSize, query_timeout: 10000, connectionTimeoutMillis: 8000 });
   pool.on('error', e => console.error('pg', e.message));
   let redis;
   if (redisUrl) {
