@@ -987,7 +987,8 @@ function dataAplikasi(){
       minta.onerror = function (){ db.close(); gagal(minta.error); };
       minta.onsuccess = function (){ db.close();
         var plant = window.name, minta_hasil;   // diisi aplikasi untuk SPV: hanya plant-nya, tanpa data contoh
-        minta_hasil = minta.result.filter(function (r){ return r.status !== 'Dihapus'; });
+        var bagianUser = window.parent && window.parent.bagianUser;   // SPV dengan bagian tertentu
+        minta_hasil = minta.result.filter(function (r){ return r.status !== 'Dihapus' && (!bagianUser || bagianUser(r)); });
         if (plant === '@qa') return ok(susunData(minta_hasil.filter(function (r){ return r.asal === 'Produksi'; })));   // SPV QA
         if (plant && plant !== '@manager') return ok(susunData(minta_hasil.filter(function (r){ return r.plant === plant; })));
         ok(minta_hasil.length ? susunData(minta_hasil)
