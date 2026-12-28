@@ -138,6 +138,14 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     await redis.set('master', JSON.stringify(row), { EX: 30 });
     return row;
   }
+  /** Bagian master yang dibaca di setiap permintaan. Daftar item bisa ribuan baris, jadi tidak ikut diambil. */
+  async function ringkas() {
+    const cached = await redis.get('master:ringkas');
+    if (cached) return JSON.parse(cached);
+    const row = (await pool.query(`SELECT version, data->>'users' AS users, data->>'jenisItem' AS "jenisItem", ARRAY(SELECT jsonb_object_keys(data->'plant')) AS plant FROM master WHERE id=1`)).rows[0] || { version: 0, plant: [] };
+    await redis.set('master:ringkas', JSON.stringify(row), { EX: 30 });
+    return row;
+  }
   /** Item dan jenis defect dari Sheet masuk ke master. Versi hanya naik bila isinya berubah. */
   async function ambilMaster(s, ms) {
     const { tab } = await s({ aksi: 'master' }, ms);
@@ -154,7 +162,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       if (berubah) await c.query('UPDATE master SET version=version+1, data=$1 WHERE id=1', [{ ...h.master, sheet }]);
       await c.query("INSERT INTO config VALUES ('itemSheet',$1) ON CONFLICT (k) DO UPDATE SET v=$1", [JSON.stringify(h.nama)]);
       await c.query('COMMIT');
-      if (berubah) await redis.del('master');
+      if (berubah) await redis.del(['master', 'master:ringkas']);
       await simpanConfig('masterInfo', { waktu: Date.now(), jumlah: h.jumlah, salah: h.salah.slice(0, 20), lebih: Math.max(0, h.salah.length - 20) });
       return { jumlah: h.jumlah, dipakai: h.dipakai, salah: h.salah.slice(0, 20), berubah: h.berubah };
     } catch (e) { await c.query('ROLLBACK'); throw e; }
@@ -176,7 +184,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   async function findUser(nama) {
     if (nama === adminUser) return { nama, peran: 'Admin', plant: 'Plant Cibitung' };
     if (nama === TEKNISI) return { nama, peran: TEKNISI, plant: 'Plant Cibitung' };
-    const line = String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).find(u => u[0] === nama);
+    const line = String((await ringkas()).users || '').split('\n').map(l => l.split('|').map(x => x.trim())).find(u => u[0] === nama);
     return line && ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'].includes(line[1])
       ? { nama, peran: line[1], plant: line[2], bagian: ['PIC', 'SPV'].includes(line[1]) ? (line[3] || '').split(',').map(x => x.trim()).filter(Boolean) : [] } : null;
   }
@@ -185,7 +193,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     const nama = token && (await redis.get('session:' + token));
     const user = nama && (await findUser(nama));
     need(user, 401, 'Silakan masuk lagi');
-    return { ...user, token, sendiri: user.bagian?.length ? jenisSendiri((await master()).data) : {} };
+    return { ...user, token, sendiri: user.bagian?.length ? jenisSendiri(await ringkas()) : {} };
   }
   /** Hitung percobaan sebelum sandi diperiksa, jadi kiriman serentak pun tidak bisa melewati batas. */
   async function batasi(k) {
@@ -206,7 +214,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     await pool.query('INSERT INTO passwords (nama, hash, pin) VALUES ($1,$2,$3) ON CONFLICT (nama) DO UPDATE SET hash=$2, pin=$3', [u.nama, await hash(isi), pin]);
   }
   /** Semua user di master, terurai. */
-  const daftarUser = async () => String((await master()).data?.users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant, bagian = '']) => ({ nama, peran, plant, bagian: ['PIC', 'SPV'].includes(peran) ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] }));
+  const daftarUser = async () => String((await ringkas()).users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant, bagian = '']) => ({ nama, peran, plant, bagian: ['PIC', 'SPV'].includes(peran) ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] }));
   const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
   // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
   const bagianSpv = u => (u.peran === 'SPV' && u.bagian?.length ? u.bagian : null);
@@ -261,7 +269,7 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['GET', /^\/pengguna$/, async () => {
       const ada = new Map((await pool.query('SELECT nama, pin FROM passwords')).rows.map(r => [r.nama, r.pin]));
       return {
-        plant: Object.keys((await master()).data?.plant || {}).sort((a, b) => a.localeCompare(b, 'id')), // jsonb tidak menyimpan urutan
+        plant: (await ringkas()).plant.sort((a, b) => a.localeCompare(b, 'id')), // jsonb tidak menyimpan urutan
         user: (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && u.nama !== adminUser && u.nama !== TEKNISI).map(u => ({ ...u, siap: ada.has(u.nama), pin: !!ada.get(u.nama) })),
       };
     }],
@@ -341,18 +349,20 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     ['GET', /^\/master$/, async (req, _, url) => {
       await auth(req);
       if (!url.searchParams.has('segera')) await segarkan(); // login tidak menunggu Sheet
+      const { version } = await ringkas();
+      if (+url.searchParams.get('have') === version) return { version, master: null };
       const m = await master();
-      return { version: m.version, master: +url.searchParams.get('have') === m.version ? null : m.data };
+      return { version: m.version, master: m.data };
     }],
     ['PUT', /^\/master$/, async req => {
       need(kelola(await auth(req)), 403, 'Khusus Admin');
-      const { master: m, version } = await json(req, 2_000_000);
+      const { master: m, version } = await json(req, 10_000_000);
       need(m && typeof m.plant === 'object' && typeof m.defect === 'string', 400, 'Master tidak valid');
       const res = version
         ? await pool.query('UPDATE master SET version=version+1, data=$1 WHERE id=1 AND version=$2 RETURNING version', [m, version])
         : await pool.query('INSERT INTO master VALUES (1,1,$1) ON CONFLICT DO NOTHING RETURNING version', [m]);
       need(res.rowCount, 409, 'Master sudah diubah dari perangkat lain. Ulangi perubahan Anda.');
-      await redis.del('master');
+      await redis.del(['master', 'master:ringkas']);
       // user yang dihapus: sandinya ikut dibuang, jadi nama yang sama tidak mewarisi sandi lama
       if (typeof m.users === 'string') {
         const nama = m.users.split('\n').map(l => l.split('|')[0].trim()).filter(Boolean);

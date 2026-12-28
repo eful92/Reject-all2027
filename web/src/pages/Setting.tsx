@@ -1,4 +1,4 @@
-import { useEffect, useRef, useState, type CSSProperties } from 'react';
+import { useEffect, useRef, useState, type CSSProperties, useDeferredValue, useMemo } from 'react';
 import { putKv } from '../db';
 import { aturJenis, bagianPlant, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
@@ -62,7 +62,12 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
     }
   }
   const [cari, setCari] = useState('');
-  const kata = cari.trim().toLowerCase();
+  const kata = useDeferredValue(cari.trim().toLowerCase()); // ketikan tidak menunggu ribuan baris disaring
+  const jumlahSemua = useMemo(() => {
+    if (!aturan?.dasar) return 0;
+    const i = kolom.findIndex(c => c.kunci), nama = new Set(rows.map(r => r.v[i].toLowerCase()));
+    return rows.length + aturan.dasar.filter(r => !nama.has(r[i].toLowerCase())).length;
+  }, [rows]); // eslint-disable-line react-hooks/exhaustive-deps
   const tampil = rows.map((r, n) => ({ r, n })).filter(x => !kata || x.r.v.join(' ').toLowerCase().includes(kata));
   return (
     <div className={`card grup ${kelas}` + (satu ? ' satu' : '')} style={{ '--kolom': cols.filter(c => !c.pilih).map(c => c.w || 'minmax(0,1fr)').join(' ') } as CSSProperties}>
@@ -71,7 +76,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
         <button type="button" onClick={() => unduh(nilaiRows(), namaFile('template'))}>Template Excel</button>
         <label>Import Excel<input type="file" accept=".xlsx" aria-label={`Import Excel ${judul}`} onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>
       </div>
-      {aturan?.dasar && <button type="button" className="add semua" onClick={() => unduh(semua(), namaFile('master'))}>Unduh semua master ({semua().length.toLocaleString('id-ID')} item)</button>}
+      {aturan?.dasar && <button type="button" className="add semua" onClick={() => unduh(semua(), namaFile('master'))}>Unduh semua master ({jumlahSemua.toLocaleString('id-ID')} item)</button>}
       {laporan && <div className="laporan" role="status"><p>{laporan.teks}</p>{laporan.salah.map(x => <small key={x}>{x}</small>)}</div>}
       {rows.length > 8 && <input type="search" className="cari" aria-label={`Cari di ${judul}`} placeholder="Cari…" value={cari} onChange={e => setCari(e.target.value)} />}
       {!tampil.length && <p className="kosong">{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada isi.'}</p>}

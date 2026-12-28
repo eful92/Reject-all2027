@@ -1,6 +1,6 @@
 // Pengganti Redis di atas PostgreSQL (untuk Vercel + Supabase): sesi dan hitungan gagal login.
 // Kunci cache (master, records:) sengaja tidak disimpan: membacanya lagi dari tabel sama murahnya.
-const cache = k => k === 'master' || k.startsWith('records:');
+const cache = k => k.startsWith('master') || k.startsWith('records:');
 const hidup = '(expires_at IS NULL OR expires_at > now())';
 
 export function pgStore(pool) {

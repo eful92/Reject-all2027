@@ -13,7 +13,7 @@ export async function api(path: string, init: RequestInit = {}) {
   try {
     res = await fetch(API + path, {
       ...init,
-      signal: AbortSignal.timeout(20000),
+      signal: AbortSignal.timeout(path.startsWith('/master') ? 90000 : 20000), // master ribuan item bisa beberapa MB
       headers: { ...(s && { Authorization: `Bearer ${s.token}` }), ...(typeof init.body === 'string' && { 'Content-Type': 'application/json' }), ...init.headers },
     });
   } catch (e) {

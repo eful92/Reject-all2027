@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-28: Master ribuan item: batas simpan naik dari 2 MB ke 10 MB, dan server tidak lagi membaca seluruh master di setiap permintaan.
 - 2026-12-28: Vercel cukup impor dan Deploy, tanpa variabel: `/api` diteruskan ke Supabase.
 - 2026-12-28: **Online di Supabase tanpa Vercel**: server berjalan sebagai Edge Function, sandi Admin dibuat lewat tautan sekali pakai, sinkron lebih hemat.
 - 2026-12-28: **Bagian PIC dan SPV** mengikuti jenis item yang aktif di plant, termasuk jenis buatan Admin dan yang berdiri sendiri. Bagian tampil di layar login, dan Setting memberi tahu bila sebuah bagian belum ada PIC atau SPV-nya. Perbaikan: dashboard SPV kini hanya menghitung bagiannya.
