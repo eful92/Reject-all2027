@@ -46,6 +46,20 @@ def tab(pg, nama):
     pg.locator('nav button', has_text=nama).click()
 
 
+def setel(pg, nama):
+    # menu Setting: di HP kembali dulu ke daftar menu
+    if pg.locator('.kembali').is_visible():
+        pg.locator('.kembali').click()
+    pg.locator(f'.menuset button[aria-label="{nama}"]').click()
+    expect(pg.locator('.kepalaset h2')).to_have_text(nama)
+
+
+def ubah(pg, nama):
+    # baris di HP diringkas: ketuk untuk mengubah
+    pg.locator('#mf .brs', has_text=nama).first.click()
+    return pg.locator('#mf .tr:not(.brs)')
+
+
 with sync_playwright() as p:
     b = p.chromium.launch()
     errs = []
@@ -107,9 +121,7 @@ with sync_playwright() as p:
         pg.get_by_role('button', name='Unggah data lama di HP ini').click()
         expect(pg.locator('#toast')).to_contain_text('1 data lama')
         tab(pg, 'Setting')
-        pg.click('#save')
-        expect(pg.locator('#sm')).to_contain_text('tersimpan')
-        pg.locator('.tabs button', has_text='User').click()
+        setel(pg, 'User & PIN')
         expect(pg.locator('#mf')).to_contain_text('belum ada sandi): Nama PIC Cbt')
         for nama in ('Nama PIC Cbt', 'SPV Cibitung'):
             pg.select_option('select[aria-label=User]', nama)
@@ -255,16 +267,23 @@ with sync_playwright() as p:
     expect(pg.locator('.detail')).not_to_contain_text('Validasi')
     pg.locator('.detail .hd button').click()
     tab(pg, 'Setting')
-    for nama in ('PIC', 'Coretan', 'Item', 'Defect', 'User', 'Rak', 'Jenis item'):
-        pg.locator('.tabs').get_by_role('button', name=nama, exact=True).click()
-    pg.locator('.tabs button', has_text='PIC').click()
-    n = pg.locator('.tr').count()
-    pg.locator('.add').first.click()
+    for nama in ('Update massal', 'Google Sheet', 'Coretan', 'Item', 'Defect & handling', 'User & PIN', 'Rak', 'Jenis item'):
+        setel(pg, nama)
+    setel(pg, 'Coretan')
+    n = pg.locator('.kata').count()
+    expect(pg.locator('.ketik .go')).to_be_disabled()
+    pg.fill('.ketik textarea', 'ungu, Jingga,, Ungu')
+    pg.locator('.ketik .go').click()
+    expect(pg.locator('.kata')).to_have_count(n + 2)
     pg.click('#save')
     expect(pg.locator('#sm')).to_contain_text('tersimpan')
-    pg.locator('.tabs button', has_text='Rak').click()
-    pg.locator('.tabs button', has_text='PIC').click()
-    expect(pg.locator('.tr')).to_have_count(n)
+    setel(pg, 'Rak')
+    setel(pg, 'Coretan')
+    expect(pg.locator('.kata')).to_have_count(n + 2)
+    pg.get_by_role('button', name='Hapus Ungu').click()
+    pg.get_by_role('button', name='Batalkan').click()
+    expect(pg.locator('.kata')).to_have_count(n + 2)
+    expect(pg.locator('#save')).to_have_count(0)
     tab(pg, 'Dashboard')
     dash = pg.frame_locator('#dash')
     expect(dash.locator('#rowinfo')).to_have_text('3 dari 3 baris')
@@ -391,8 +410,8 @@ with sync_playwright() as p:
         c4, p4 = buka()
         masuk(p4, 'Admin')
         tab(p4, 'Setting')
-        p4.locator('.tabs button', has_text='User').click()
-        baris = p4.locator('#mf .tr').first
+        setel(p4, 'User & PIN')
+        baris = ubah(p4, 'Nama PIC Cbt')
         baris.get_by_role('button', name='Fitting', exact=True).click()
         p4.click('#save')
         expect(p4.locator('#sm')).to_contain_text('tersimpan')
@@ -407,14 +426,13 @@ with sync_playwright() as p:
         p4.locator('summary', has_text='Data contoh').click()
         p4.get_by_role('button', name='Isi data contoh').click()
         tab(p4, 'Setting')
-        p4.locator('.tabs button', has_text='User').click()
-        spv = next(x for x in p4.locator('#mf .tr').all() if x.locator('input').first.input_value() == 'SPV Cibitung')
+        setel(p4, 'User & PIN')
+        spv = ubah(p4, 'SPV Cibitung')
         for x in ('Pipa Standart', 'Pipa Project'):
             spv.get_by_role('button', name=x, exact=True).click()
         p4.click('#save')
         expect(p4.locator('#sm')).to_contain_text('tersimpan')
-        p4.locator('.siap .tautan').click()
-        expect(p4.locator('.siap')).to_contain_text('belum ada SPV untuk Fitting')
+        expect(p4.locator('.urusan')).to_contain_text('belum ada SPV untuk Fitting')
         masuk(p4, 'SPV Cibitung')
         expect(p4.locator('#ctx')).to_contain_text('Pipa Standart dan Pipa Project')
         tab(p4, 'Dashboard')
@@ -428,11 +446,11 @@ with sync_playwright() as p:
         c5, p5 = buka()
         masuk(p5, 'Admin')
         tab(p5, 'Setting')
-        p5.locator('.tabs button', has_text='Rak').click()
+        setel(p5, 'Rak')
 
         def unduh():
             with p5.expect_download() as d:
-                p5.get_by_role('button', name='Template Excel').click()
+                p5.get_by_role('button', name='Unduh Excel').click()
             return d.value.path()
 
         def xlsx(baris):
@@ -452,15 +470,15 @@ with sync_playwright() as p:
             p5.set_input_files(f'input[aria-label="Import Excel {judul}"]', file)
             expect(p5.locator('.laporan p')).to_contain_text(harap)
 
-        awal = p5.locator('#mf .tr').count()
-        impor('Master rak', unduh(), f'0 baru, 0 diperbarui, {awal} sudah ada')  # template apa adanya
+        awal = p5.locator('#mf .kata').count()
+        impor('Daftar rak', unduh(), f'0 baru, 0 diperbarui, {awal} sudah ada')  # template apa adanya
         file = xlsx([['Kode rak'], ['BARU-01'], ['baru-01 '], ['CONTOH Rak CBT A-01'], ['BARU-02']])
-        impor('Master rak', file, '2 baru, 0 diperbarui, 1 sudah ada')
-        impor('Master rak', file, '0 baru, 0 diperbarui, 3 sudah ada')
-        expect(p5.locator('#mf .tr')).to_have_count(awal + 2)
-        impor('Master rak', xlsx([['Salah'], ['x']]), 'Kolom Kode rak tidak ada')
+        impor('Daftar rak', file, '2 baru, 0 diperbarui, 1 sudah ada')
+        impor('Daftar rak', file, '0 baru, 0 diperbarui, 3 sudah ada')
+        expect(p5.locator('#mf .kata')).to_have_count(awal + 2)
+        impor('Daftar rak', xlsx([['Salah'], ['x']]), 'Kolom Kode rak tidak ada')
 
-        p5.locator('.tabs button', has_text='Item').click()
+        setel(p5, 'Item')
         n = p5.locator('#mf .tr').count()
         # seluruh master diunduh lalu diimport apa adanya: tidak ada yang bertambah
         with p5.expect_download() as d:
@@ -487,7 +505,7 @@ with sync_playwright() as p:
         impor('Master item', xlsx6([judul, ['', '', 'UJI SOCKET 1/2', '', '4000', ''], ['Fitting', 'Fitting Import', 'ITEM BARU X', 'A1', '100', '1'],
               ['Pipa Project', 'PPSU', 'salah pasangan', '', '', ''], ['', '', 'tanpa jenis', '', '', '']]), '1 baru, 1 diperbarui, 0 sudah ada (tidak digandakan), 2 dilewati')
         expect(p5.locator('#mf .tr')).to_have_count(n + 2)
-        baris = p5.locator('#mf .tr').last
+        baris = ubah(p5, 'ITEM BARU X')
         expect(baris.locator('select').nth(1)).to_have_value('Fitting Import')
         baris.locator('select').nth(0).select_option('Pipa Project')
         expect(baris.locator('select').nth(1)).to_have_value('HDPE')  # sub mengikuti jenis
@@ -563,6 +581,7 @@ with sync_playwright() as p:
         masuk(pj, 'Admin')
         tab(pj, 'Setting')
         kartu = pj.locator('.jenisitem')
+        setel(pj, 'Jenis item')
         kartu.get_by_label('Jenis item baru').fill('fitting')
         expect(kartu.get_by_role('button', name='Sudah ada')).to_be_disabled()
         kartu.get_by_label('Jenis item baru').fill('Valve Box')
@@ -573,9 +592,11 @@ with sync_playwright() as p:
         kartu.get_by_role('button', name='Hapus Lok', exact=True).click()
         kartu.get_by_role('button', name='Ya, hapus Lok', exact=True).click()
         expect(kartu.locator('.jn')).to_have_count(13)
-        pj.locator('.tabs').get_by_role('button', name='Excel & Sheet', exact=True).click()
+        pj.click('#save')
+        expect(pj.locator('#sm')).to_contain_text('tersimpan')
+        setel(pj, 'Update massal')
         with pj.expect_download() as d:
-            pj.get_by_role('button', name='Unduh template').click()
+            pj.get_by_role('button', name='Unduh Excel').click()
         buku = openpyxl.load_workbook(open(d.value.path(), "rb"))
         assert buku.sheetnames == ['Petunjuk', 'Jenis_item', 'Master', 'Jenis_defect', 'Kategori_defect', 'Rak', 'Coretan'], buku.sheetnames
         assert ['Valve Box', None, 'BX'] in [[c.value for c in b] for b in buku['Jenis_item'].iter_rows()]
@@ -586,12 +607,24 @@ with sync_playwright() as p:
         berkas = str(pathlib.Path(tempfile.mkdtemp()) / 'master.xlsx')
         buku.save(berkas)
         pj.set_input_files('input[aria-label="Import semua master"]', berkas)
-        expect(pj.locator('.semuamaster .laporan')).to_contain_text('1 item')
-        expect(pj.locator('.semuamaster .laporan')).to_contain_text('jenis "Tidak Ada" belum ada')
-        pj.click('#save')
-        expect(pj.locator('#sm')).to_contain_text('tersimpan')
-        pj.locator('.tabs').get_by_role('button', name='Rak', exact=True).click()
-        assert [pj.locator('#mf .tr input').nth(i).input_value() for i in range(2)] == ['A1-B1', 'C2-D1']
+        periksa = pj.locator('.periksa')
+        expect(periksa).to_contain_text('Baru: VALVE UJI')
+        expect(periksa.locator('tr', has_text='Item').first.locator('td').nth(1)).to_have_text('1')
+        expect(periksa).to_contain_text('jenis "Tidak Ada" belum ada')
+        periksa.get_by_role('button', name='Terapkan dan simpan').click()
+        expect(pj.locator('.semuamaster .laporan')).to_contain_text('sudah disimpan')
+        setel(pj, 'Rak')
+        assert pj.locator('.kata').all_inner_texts()[0].startswith('A1-B1') and 'Area C' in pj.locator('.grupkata').last.inner_text()
+        # harga diubah lewat Excel: pratinjau menyebut nilai lama dan baru, tidak dobel
+        for brs in buku['Master'].iter_rows():
+            if brs[3].value == 'VALVE UJI':
+                brs[5].value = 15000
+        buku.save(berkas)
+        setel(pj, 'Update massal')
+        pj.set_input_files('input[aria-label="Import semua master"]', berkas)
+        expect(periksa).to_contain_text('harga 12500 → 15000')
+        periksa.get_by_role('button', name='Batal', exact=True).click()
+        expect(periksa).to_have_count(0)
         masuk(pj, 'Nama PIC Cbt')
         jawab(pj, 'asal', 'Warehouse')
         expect(pj.locator('#v-jenis')).not_to_contain_text('Lok')
@@ -608,7 +641,7 @@ with sync_playwright() as p:
         # jenis dihapus: temuan lama tetap tampil dengan satuannya
         masuk(pj, 'Admin')
         tab(pj, 'Setting')
-        pj.locator('.tabs').get_by_role('button', name='Jenis item', exact=True).click()
+        setel(pj, 'Jenis item')
         kartu.get_by_role('button', name='Hapus Valve Box', exact=True).click()
         expect(kartu.get_by_role('button', name='Ya, hapus Valve Box')).to_contain_text('1 item')
         kartu.get_by_role('button', name='Ya, hapus Valve Box').click()
@@ -625,21 +658,23 @@ with sync_playwright() as p:
         masuk(p7, 'Admin')
         p7.locator('nav button', has_text='Setting').click()
         siap = p7.locator('.card.siap')
-        expect(siap).to_contain_text('Nama PIC')
+        expect(siap).to_contain_text('nama masih contoh')
         siap.get_by_role('button', name='Hapus data contoh').click()
         siap.get_by_role('button', name='Ya, hapus').click()
-        expect(siap).to_contain_text('warna coretan belum diisi')
+        expect(siap).to_contain_text('Belum diisi: Cibitung, Lemah Abang')
         expect(siap.get_by_role('button', name='Hapus data contoh')).to_have_count(0)
-        p7.get_by_role('button', name='Buka: Plant Lemah Abang: warna coretan belum diisi (wajib di form)').click()
+        siap.get_by_role('button', name='Isi Coretan').click()
+        expect(p7.locator('.kepalaset h2')).to_have_text('Coretan')
+        expect(p7.locator('.urusan')).to_contain_text('Plant Lemah Abang: warna coretan belum diisi')
+        p7.locator('.urusan li', has_text='Lemah Abang').get_by_role('button', name='Buka').click()
         expect(p7.locator('select[aria-label=Plant]')).to_have_value('Plant Lemah Abang')
-        p7.locator('#mf .tabs button', has_text='Item').click()
-        p7.get_by_role('button', name='+ Tambah baris').click()
-        p7.locator('#mf .itemtabel .tr').last.locator('input').first.fill('ITEM SALIN')
+        setel(p7, 'Item')
+        p7.get_by_role('button', name='+ Tambah item').click()
+        p7.locator('#mf .itemtabel .tr:not(.brs) input').first.fill('ITEM SALIN')
         p7.locator('button.salin').click()
         p7.get_by_role('button', name='Ya, salin ke').click()
         p7.select_option('select[aria-label=Plant]', 'Plant Ngoro')
-        expect(p7.locator('#mf .itemtabel')).to_contain_text('1')
-        assert 'ITEM SALIN' in [p7.locator('#mf .itemtabel .tr input').nth(i).input_value() for i in range(p7.locator('#mf .itemtabel .tr input').count())]
+        expect(p7.locator('#mf .itemtabel')).to_contain_text('ITEM SALIN')
         ctx7.close()
 
     if not ONLINE:

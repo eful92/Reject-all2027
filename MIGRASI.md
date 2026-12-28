@@ -4,7 +4,7 @@
 >
 > Panduan di bawah hanya untuk menjalankan server di Vercel juga (`api/index.js`). Untuk itu hapus `/api` dari `.vercelignore`, lalu di `vercel.json` arahkan `rewrites` ke `/api/index?__path=:path*`, isi `functions` dengan `{"api/index.js": {"includeFiles": "server/schema.sql", "maxDuration": 30}}`, dan pakai `npm ci && npm ci --prefix web` sebagai `installCommand`.
 
-**Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Excel & Sheet). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
+**Google Sheet:** setelah aplikasi online, sambungkan lewat akun **Teknisi** (Setting → Google Sheet). `DRIVE_SCRIPT_URL` dan `DRIVE_SECRET` di bawah tidak wajib.
 
 **Cara termudah:** buka [halaman Siapkan migrasi](https://eful92.github.io/Reject-all2027/siapkan.html). Kunci, `Code.gs`, dan semua variabel Vercel dibuat otomatis. Langkah manualnya ada di bawah.
 
@@ -75,7 +75,7 @@ Lupa password: di layar login tekan **Lupa password?**, isi nama, **kode pemulih
 
 1. **Data** → **Cadangkan dan pulihkan data** → pilih semua file `cadangan-reject.json` sekaligus (dari semua HP). Data langsung terunggah, temuan yang sama tidak menjadi ganda. Bila gagal, tekan **Unggah data lama di HP ini**.
 2. **Setting**: ikuti daftar **hal perlu dibereskan** (item, warna coretan, dan lainnya).
-3. **Setting → User**: isi nama, peran, dan plant, simpan, lalu buat PIN untuk semua dan bagikan ke masing-masing PIC.
+3. **Setting → User & PIN**: isi nama, peran, dan plant, simpan, lalu buat PIN untuk semua dan bagikan ke masing-masing PIC.
 4. Uji dengan satu plant dulu: satu temuan dari HP PIC harus muncul di Dashboard dan di tab `Data` Google Sheet.
 
 Mulai dari cadangan dengan master paling lengkap: pada server yang masih kosong, master dari HP pertama yang dipakai.

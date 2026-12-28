@@ -1,7 +1,8 @@
 /* Daftar setelan yang belum beres sebelum aplikasi dipakai, supaya pengaturan awal tinggal diikuti. */
+import { daftarJenis } from '../../server/src/master.js';
 import { bagianPlant, ITEM_BAWAAN, lines, plantList, users, type Master } from './domain';
 
-export const TAB_SETTING = { pic: 1, warna: 2, item: 3, user: 5, rak: 6, sheet: 7 };
+export const TAB_SETTING = { jenis: 0, warna: 2, item: 3, defect: 4, user: 5, rak: 6, excel: 7, sheet: 8 };
 export type Kurang = { teks: string; tab: number; plant?: string; opsional?: boolean };
 
 const contoh = (x: string) => /\bCONTOH\b/.test(x);
@@ -47,6 +48,30 @@ export function cekSiap(m: Master, tanpaSandi: string[] = []): Kurang[] {
   if (umum) hasil.push({ teks: `${umum} user masih bernama "Nama PIC …"`, tab: TAB_SETTING.user });
   if (tanpaSandi.length) hasil.push({ teks: `${tanpaSandi.length} user belum punya kata sandi`, tab: TAB_SETTING.user });
   return hasil;
+}
+
+export type Status = { teks: string; beres: boolean; opsional?: boolean };
+/** Keadaan tiap menu Setting dalam satu kalimat pendek. */
+export function statusSetting(m: Master, tanpaSandi: string[] = []): Record<number, Status> {
+  const semua = users(m), n = (x: number) => x.toLocaleString('id-ID'), pendek = (p: string) => p.replace(/^Plant /, '');
+  const dipakai = plantList(m).filter(p => semua.some(u => u.peran === 'PIC' && u.plant === p));
+  const plants = dipakai.length ? dipakai : plantList(m);
+  const per = (isi: (p: string) => string[], satuan: string, opsional = false): Status => {
+    const kosong = plants.filter(p => !isi(p).length), total = plants.reduce((a, p) => a + isi(p).length, 0);
+    return kosong.length ? { teks: `Belum diisi: ${kosong.map(pendek).join(', ')}`, beres: false, opsional } : { teks: `${n(total)} ${satuan} di ${plants.length} plant`, beres: true };
+  };
+  const contohNama = semua.filter(u => /^Nama PIC\b/.test(u.nama)).length;
+  const kurangUser = [contohNama && `${contohNama} nama masih contoh`, tanpaSandi.length && `${tanpaSandi.length} orang belum punya PIN atau sandi`].filter(Boolean).join(', ');
+  const defect = asli(m.defect).length;
+  return {
+    0: { teks: `${daftarJenis(m).length} jenis`, beres: true },
+    2: per(p => asli(m.plant[p].warna), 'warna'),
+    3: ITEM_BAWAAN.length ? { teks: `${n(ITEM_BAWAAN.length)} item bawaan`, beres: true } : per(p => asli(m.plant[p].item), 'item'),
+    4: defect ? { teks: `${n(defect)} jenis defect`, beres: true } : { teks: 'Belum diisi', beres: false },
+    5: kurangUser ? { teks: kurangUser, beres: false } : { teks: `${semua.length} orang`, beres: true },
+    6: per(p => asli(m.plant[p].rak), 'rak', true),
+    8: m.sheet?.length ? { teks: 'Tersambung', beres: true } : { teks: 'Belum tersambung', beres: false, opsional: true },
+  };
 }
 
 /** Item plant asal ditambahkan ke plant lain. Nama yang sama diperbarui, tidak digandakan. */

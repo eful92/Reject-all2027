@@ -4,7 +4,7 @@
  * Cara pasang (sekali saja):
  *  1. Google Sheet → Ekstensi → Apps Script → hapus isi lama → tempel seluruh file ini → Save.
  *  2. Deploy → New deployment → Web app. Execute as: Me. Who has access: Anyone. → Deploy → izinkan.
- *  3. Salin link /exec → tempel di aplikasi: masuk sebagai Teknisi → Setting → Excel & Sheet.
+ *  3. Salin link /exec → tempel di aplikasi: masuk sebagai Teknisi → Setting → Google Sheet.
  *  Tab master (Jenis_item, Master, Jenis_defect, Kategori_defect, Rak, Coretan) dibuat otomatis dari aplikasi.
  *
  * Memperbarui script: tempel yang baru, lalu Deploy → Manage deployments → Edit → New version.

@@ -19,7 +19,7 @@ export default function Teknis({ onMaster }: { onMaster: () => void }) {
 
   if (!ONLINE_MODE) return (
     <div className="card teknis">
-      <div className="ch"><b>Sambungan Google Sheet</b><small>Aktif setelah aplikasi dijalankan online (Vercel dan Supabase). Di mode lokal, data hanya tersimpan di perangkat ini.</small></div>
+      <div className="ch"><b>Sambungan Google Sheet</b><small>Aktif setelah aplikasi dijalankan online. Di mode lokal, data hanya tersimpan di perangkat ini.</small></div>
       <a className="add" href={`${import.meta.env.BASE_URL}siapkan.html`}>Buka panduan pemasangan</a>
     </div>
   );

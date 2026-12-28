@@ -29,7 +29,7 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
   };
   return (
     <div className="card jenisitem">
-      <div className="ch"><b>Jenis item<em>{daftar.length}</em></b><small>Tombol geser: tampil atau tidak di form {plant}. Tambah dan hapus berlaku untuk semua plant.</small></div>
+      <div className="ch"><b>Jenis item<em>{daftar.length}</em></b><small>Geser untuk menampilkan atau menyembunyikan di {plant}. Tambah dan hapus berlaku untuk semua plant.</small></div>
       <div className="daftarjenis">
         {daftar.map(([j, k, s]) => {
           const n = barisItem(master, j);

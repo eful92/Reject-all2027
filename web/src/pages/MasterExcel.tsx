@@ -1,11 +1,12 @@
 import { useState } from 'react';
 import type { Master } from '../domain';
 import { bacaMaster, unduhMaster } from '../excel';
+import { bandingMaster, type Beda } from '../banding';
 import { gabungMaster, keTab, TAB } from '../../../server/src/master.js';
 
 const PETUNJUK = [
   'Template master aplikasi Temuan Reject',
-  'Isi atau ubah tab lain, simpan, lalu import lagi di Setting → Excel & Sheet. File ini juga bisa diunggah ke Google Drive dan dibuka sebagai Google Sheet.',
+  'Isi atau ubah tab lain, simpan, lalu upload lagi di Setting → Update massal. File ini juga bisa diunggah ke Google Drive dan dibuka sebagai Google Sheet.',
   'Jangan mengubah nama tab dan judul kolom di baris pertama. Urutan kolom boleh berubah.',
   'Jenis_item: Kelompok diisi Pipa Standart, Pipa Project, atau Fitting (kosong = berdiri sendiri di form). Satuan diisi BTG atau BX.',
   'Master: satu baris per item. Kolom Plant kosong = semua plant; beberapa plant dipisah koma. BERAT dalam kg per batang/box, HARGA dalam rupiah.',
@@ -18,29 +19,58 @@ const PETUNJUK = [
 const NAMA: Record<string, string> = { Jenis_item: 'jenis item', Master: 'item', Jenis_defect: 'jenis defect', Kategori_defect: 'kategori', Rak: 'rak', Coretan: 'coretan' };
 export const ringkasJumlah = (j: Record<string, number>) => Object.entries(j).filter(x => x[1]).map(([t, n]) => `${n.toLocaleString('id-ID')} ${NAMA[t] || t}`).join(', ');
 
-/** Semua master dalam satu file Excel. */
-export default function MasterExcel({ master, onUbah }: { master: Master; onUbah: (m: Master) => void }) {
-  const [pesan, setPesan] = useState<{ teks: string; salah: string[] }>({ teks: '', salah: [] });
-  const unduh = () => unduhMaster(keTab(master), PETUNJUK).then(() => setPesan({ teks: 'File master-reject.xlsx diunduh.', salah: [] }), () => setPesan({ teks: 'File Excel tidak bisa dibuat. Coba lagi saat online.', salah: [] }));
+const TANYA: [string, string][] = [
+  ['Ganti harga atau berat', 'Tab Master, ubah kolom HARGA atau BERAT di baris itemnya.'],
+  ['Tambah item baru', 'Tab Master, tambah baris di paling bawah. Boleh copy-paste ribuan baris.'],
+  ['Item hanya untuk satu plant', 'Tab Master, isi kolom Plant. Kalau kosong, berlaku untuk semua plant.'],
+  ['Ganti daftar rak atau coretan', 'Tab Rak atau Coretan. Isi lengkap, karena daftar lama plant itu diganti seluruhnya.'],
+  ['Hapus item', 'Tidak lewat Excel. Hapus di menu Item, supaya tidak ada yang terhapus tanpa sengaja.'],
+];
+
+/** Update massal dengan satu file Excel: unduh, ubah, upload, periksa, baru simpan. */
+export default function MasterExcel({ master, onTerapkan }: { master: Master; onTerapkan: (m: Master) => Promise<void> }) {
+  const [pesan, setPesan] = useState('');
+  const [cek, setCek] = useState<{ file: string; hasil: Master; beda: Beda[]; salah: string[]; jumlah: Record<string, number> } | null>(null);
+  const [sibuk, setSibuk] = useState(false);
+  const unduh = () => unduhMaster(keTab(master), PETUNJUK).then(() => setPesan('File master-reject.xlsx sudah diunduh. Buka di Excel, lalu lanjut ke langkah 2.'), () => setPesan('File Excel tidak bisa dibuat. Coba lagi saat online.'));
   const impor = async (file?: File) => {
     if (!file) return;
-    setPesan({ teks: 'Membaca file…', salah: [] });
+    setPesan('Membaca file…'); setCek(null);
     try {
       const tab = await bacaMaster(file);
-      if (!Object.keys(TAB).some(t => tab[t])) return setPesan({ teks: 'Tidak ada tab master di file ini. Pakai template dari tombol Unduh.', salah: [] });
+      if (!Object.keys(TAB).some(t => tab[t])) return setPesan('File ini bukan file master. Pakai file dari langkah 1.');
       const h = gabungMaster(master, tab);
-      if (h.berubah) onUbah(h.master);
-      setPesan({ teks: `Terbaca: ${ringkasJumlah(h.jumlah) || 'tidak ada isi'}. ${h.berubah ? 'Tekan Simpan perubahan.' : 'Sudah sama dengan aplikasi.'}`, salah: h.salah });
-    } catch { setPesan({ teks: 'File tidak bisa dibaca. Pakai file .xlsx.', salah: [] }); }
+      setPesan(''); setCek({ file: file.name, hasil: h.master, beda: bandingMaster(master, h.master), salah: h.salah, jumlah: h.jumlah });
+    } catch { setPesan('File tidak bisa dibaca. Simpan sebagai Excel (.xlsx), lalu upload lagi.'); }
   };
+  const n = (x: number) => x.toLocaleString('id-ID');
+  const hapus = cek?.beda.some(b => b.hapus);
   return (
     <div className="card semuamaster">
-      <div className="ch"><b>Semua master dalam satu Excel</b><small>Jenis item, item, defect, kategori, rak, dan coretan. Unduh, isi, lalu import.</small></div>
-      <div className="duatombol">
-        <button type="button" onClick={unduh}>Unduh template</button>
-        <label>Import Excel<input type="file" accept=".xlsx" aria-label="Import semua master" onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>
-      </div>
-      {pesan.teks && <div className="laporan" role="status"><p>{pesan.teks}</p>{pesan.salah.slice(0, 8).map(x => <small key={x}>{x}</small>)}{pesan.salah.length > 8 && <small>dan {pesan.salah.length - 8} baris lain</small>}</div>}
+      <ol className="langkah3">
+        <li><div><b>Unduh file Excel</b><p>Isinya semua master yang sekarang dipakai.</p><button type="button" className="add" onClick={unduh}>Unduh Excel</button></div></li>
+        <li><div><b>Ubah di Excel, lalu simpan</b><p>Jangan mengganti nama tab dan judul kolom.</p>
+          <details><summary>Mau mengubah apa?</summary><dl>{TANYA.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></details></div></li>
+        <li><div><b>Upload file yang sudah diubah</b><p>Belum langsung disimpan. Anda bisa memeriksa perubahannya dulu.</p>
+          <label className="unggah">Pilih file Excel<input type="file" accept=".xlsx" aria-label="Import semua master" onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label></div></li>
+      </ol>
+      {pesan && <p className="laporan" role="status">{pesan}</p>}
+      {cek && (
+        <div className="periksa" role="status">
+          <h3>Periksa dulu</h3>
+          <p>{cek.file}. Terbaca: {ringkasJumlah(cek.jumlah) || 'tidak ada isi'}.</p>
+          {cek.beda.length ? <table><thead><tr><th>Data</th><th>Baru</th><th>Diubah</th><th>Dihapus</th></tr></thead>
+            <tbody>{cek.beda.map(b => <tr key={b.nama}><td>{b.nama}</td><td>{n(b.baru)}</td><td>{n(b.ubah)}</td><td className={b.hapus ? 'awas' : ''}>{n(b.hapus)}</td></tr>)}</tbody></table>
+            : <p><b>Tidak ada perubahan.</b> Isi file sama dengan yang sekarang.</p>}
+          {cek.beda.some(b => b.contoh.length) && <details open><summary>Contoh perubahan</summary><ul>{cek.beda.flatMap(b => b.contoh).map(x => <li key={x}>{x}</li>)}</ul></details>}
+          {cek.salah.length > 0 && <details className="dilewati" open><summary>{n(cek.salah.length)} baris dilewati karena salah isi</summary><ul>{cek.salah.slice(0, 8).map(x => <li key={x}>{x}</li>)}{cek.salah.length > 8 && <li>dan {n(cek.salah.length - 8)} baris lain</li>}</ul><p>Baris lain tetap bisa disimpan. Perbaiki di Excel lalu upload lagi bila perlu.</p></details>}
+          {hapus && <p className="err">Ada data yang akan dihapus. Pastikan memang disengaja.</p>}
+          <div className="duatombol">
+            <button type="button" onClick={() => setCek(null)}>Batal</button>
+            {cek.beda.length > 0 && <button type="button" className="ok" disabled={sibuk} onClick={async () => { setSibuk(true); await onTerapkan(cek.hasil); setSibuk(false); setCek(null); setPesan('Perubahan sudah disimpan dan dikirim ke semua HP.'); }}>{sibuk ? 'Menyimpan…' : 'Terapkan dan simpan'}</button>}
+          </div>
+        </div>
+      )}
     </div>
   );
 }

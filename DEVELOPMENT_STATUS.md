@@ -8,7 +8,7 @@ Langkah pemilik:
 
 1. Buat sandi Admin lewat tautan sekali pakai.
 2. Setting: isi plant, item, rak, coretan, dan user, lalu simpan dan buat PIN.
-3. Atur sandi akun Teknisi, lalu sambungkan Google Sheet di Setting → Excel & Sheet.
+3. Atur sandi akun Teknisi, lalu sambungkan Google Sheet di Setting → Google Sheet.
 
 Batas paket gratis Supabase: 500.000 panggilan fungsi per bulan dan database 500 MB. Aplikasi yang terbuka memeriksa data tiap 60 detik (30 detik bila ada yang belum terkirim).
 

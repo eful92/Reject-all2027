@@ -17,7 +17,7 @@ const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1, 
 const TABS = [
   ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
   ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
-  ['Setting', 'Setting plant', 'M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6'],
+  ['Setting', 'Setting', 'M4 7h10m4 0h2M4 17h2m4 0h10M14 4v6M6 14v6'],
   ['Dashboard', 'Dashboard', 'M4 20V11M12 20V4M20 20v-7'],
 ];
 const ORANG = 'M12 12a4 4 0 1 0 0-8 4 4 0 0 0 0 8zM4.5 20.5c1-3.6 4-5.5 7.5-5.5s6.5 1.9 7.5 5.5';
