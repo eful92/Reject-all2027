@@ -9,3 +9,6 @@ export function tulisJenis(r: readonly string[]): string;
 export function ejaanSub(v: string): string;
 export function keTab(master: M): Record<string, (string | number)[][]>;
 export function gabungMaster<T extends M>(master: T, tab: Tab, ingatan?: unknown): { master: T; berubah: boolean; dipakai: string[]; salah: string[]; nama: unknown; jumlah: Record<string, number> };
+export type UbahPlant = { rak: { tambah: string[]; hapus: string[] }; warna: { tambah: string[]; hapus: string[] }; item: { lama?: string; isi: string }[] };
+export function bandingPlant(lama: M, baru: M, plant: string): UbahPlant;
+export function terapkanPlant<T extends M>(master: T, plant: string, ubah: UbahPlant, boleh: (jenis: string, nama: string) => boolean): { master: T; salah: string[] };

@@ -181,3 +181,52 @@ export function gabungMaster(master, tab, ingatan = []) {
     jumlah: { Jenis_item: jenis.length, Master: item.length, Jenis_defect: defect.length, Kategori_defect: kategori.length, Rak: [...rak.values()].reduce((n, s) => n + s.size, 0), Coretan: [...warna.values()].reduce((n, s) => n + s.size, 0) },
   };
 }
+
+const barisItem = l => l.split('|').map(rapi).slice(0, 6);
+const bakuItem = l => barisItem(l).join('|').replace(/\|+$/, '');
+/** Beda rak, coretan, dan item satu plant. Hanya perubahannya yang dikirim SPV, jadi dua orang bisa mengubah bersamaan. Item yang hilang tidak dihitung: menghapus item hanya lewat Admin. */
+export function bandingPlant(lama, baru, plant) {
+  const daftar = f => {
+    const a = lines(lama.plant[plant]?.[f]), z = lines(baru.plant[plant]?.[f]), A = new Set(a.map(kecil)), Z = new Set(z.map(kecil));
+    return { tambah: z.filter(x => !A.has(kecil(x))), hapus: a.filter(x => !Z.has(kecil(x))) };
+  };
+  const a = new Map(lines(lama.plant[plant]?.item).map(l => [kunci(l), l])), z = lines(baru.plant[plant]?.item).filter(kunci), ada = new Set(z.map(kunci));
+  const hilang = [...a.keys()].filter(k => !ada.has(k)), muncul = z.filter(l => !a.has(kunci(l)));
+  const art = l => barisItem(l)[2] || '';
+  const item = [];
+  for (const l of z) {
+    const k = kunci(l);
+    if (a.has(k)) { if (bakuItem(a.get(k)) !== bakuItem(l)) item.push({ lama: k, isi: bakuItem(l) }); continue; }
+    // nama yang diganti: cocok article-nya, atau urutannya bila jumlah yang hilang dan muncul sama
+    const dari = hilang.find(h => art(l) && art(a.get(h)) === art(l)) || (hilang.length === muncul.length ? hilang[muncul.indexOf(l)] : undefined);
+    item.push({ ...(dari && { lama: dari }), isi: bakuItem(l) });
+  }
+  return { rak: daftar('rak'), warna: daftar('warna'), item };
+}
+/** Terapkan perubahan dari bandingPlant. boleh(jenis, nama) = item yang dipegang SPV itu. Dipakai server (penentu) dan aplikasi (tampilan). */
+export function terapkanPlant(master, plant, ubah, boleh) {
+  const salah = [], d = master.plant[plant];
+  const daftar = f => {
+    const h = new Set((ubah[f]?.hapus || []).map(kecil)), per = new Map(lines(d[f]).filter(x => !h.has(kecil(x))).map(x => [kecil(x), x]));
+    for (const x of (ubah[f]?.tambah || []).map(rapi)) if (x && !per.has(kecil(x))) per.set(kecil(x), x);
+    return [...per.values()].join('\n');
+  };
+  const semua = new Map(Object.values(master.plant).flatMap(p => lines(p.item)).map(l => [kunci(l), l]));
+  const jenis = daftarJenis(master).map(r => r[0]), ganti = [];
+  for (const x of ubah.item || []) {
+    const v = barisItem(String(x?.isi ?? '')), [j, nama = '', , harga = '', berat = ''] = v, k = kecil(nama), dari = kecil(x?.lama) || k;
+    const asal = semua.get(dari);
+    if (!nama) salah.push('Item tanpa nama');
+    else if (!jenis.includes(j) || !boleh(j, nama) || (asal && !boleh(barisItem(asal)[0], barisItem(asal)[1]))) salah.push(`${nama}: jenis "${j}" bukan bagian Anda`);
+    else if (![harga, berat].every(n => !n || /^\d+([.,]\d+)*$/.test(n))) salah.push(`${nama}: harga dan berat harus angka`);
+    else if (dari !== k && semua.has(k)) salah.push(`${nama}: nama ini sudah dipakai item lain`);
+    else { ganti.push([asal ? dari : k, v.join('|').replace(/\|+$/, '')]); semua.delete(dari); semua.set(k, v.join('|')); }
+  }
+  const hasil = Object.fromEntries(Object.entries(master.plant).map(([p, x]) => {
+    if (!ganti.length) return [p, x];
+    const isi = new Map(lines(x.item).map(l => [kunci(l), l])), baru = new Map(ganti);
+    return [p, { ...x, item: [...[...isi].map(([k, l]) => baru.get(k) ?? l), ...[...baru].filter(([k]) => !isi.has(k)).map(([, l]) => l)].join('\n') }];
+  }));
+  hasil[plant] = { ...hasil[plant], rak: daftar('rak'), warna: daftar('warna') };
+  return { master: { ...master, plant: hasil }, salah };
+}

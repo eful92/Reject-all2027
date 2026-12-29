@@ -422,6 +422,58 @@ with sync_playwright() as p:
         expect(p9.locator('.sisa')).to_have_count(0)
         c9.close()
 
+    # SPV mengurus rak, coretan, dan item plant-nya sendiri; PIC-nya langsung memakai
+    cs, ps = buka()
+    masuk(ps, 'SPV Cibitung', '907')
+    tab(ps, 'Setting')
+    expect(ps.locator('.menuset button[aria-label]')).to_have_count(4)
+    setel(ps, 'Coretan')
+    expect(ps.locator('select[aria-label=Plant]')).to_have_count(0)
+    ps.fill('textarea[aria-label="Tambah warna"]', 'Ungu SPV')
+    ps.locator('.ketik .go').click()
+    setel(ps, 'Rak')
+    ps.fill('textarea[aria-label="Tambah kode rak"]', 'S1, S2')
+    ps.locator('.ketik .go').click()
+    setel(ps, 'Item')
+    ps.get_by_role('button', name='+ Tambah item').click()
+    ps.locator('#mf .itemtabel .tr:not(.brs) input').first.fill('ITEM SPV BARU')
+    ps.locator('#mf .itemtabel .tr:not(.brs) .selesai').click()
+    ps.click('#save')
+    expect(ps.locator('#sm')).to_contain_text('tersimpan')
+    ps.locator('#mf .brs').first.click()
+    expect(ps.locator('#mf .itemtabel .del')).to_have_count(0)  # item bersama: tidak bisa dihapus SPV
+    setel(ps, 'Template Excel')
+    with ps.expect_download() as d:
+        ps.get_by_role('button', name='Unduh Excel').click()
+    bukuspv = __import__('openpyxl').load_workbook(__import__('io').BytesIO(pathlib.Path(d.value.path()).read_bytes()))
+    assert bukuspv.sheetnames == ['Petunjuk', 'Master', 'Rak', 'Coretan'], bukuspv.sheetnames
+    assert {r[0] for r in bukuspv['Rak'].iter_rows(min_row=2, values_only=True)} == {'Plant Cibitung'}
+    bukuspv['Coretan'].append(['Plant Cibitung', 'Jingga SPV'])
+    bukuspv['Coretan'].append(['Plant Lemah Abang', 'Tidak boleh'])
+    with tempfile.TemporaryDirectory() as tmp:
+        f = os.path.join(tmp, 'spv.xlsx')
+        bukuspv.save(f)
+        ps.set_input_files('input[aria-label="Import semua master"]', f)
+        expect(ps.locator('.periksa tbody tr')).to_have_count(1)  # plant lain tidak ikut
+        expect(ps.locator('.periksa tbody')).to_contain_text('Warna coretan')
+        ps.get_by_role('button', name='Terapkan dan simpan').click()
+        expect(ps.locator('.laporan')).to_contain_text('sudah disimpan')
+    if ONLINE:
+        expect(ps.locator('.sync')).to_have_count(0)
+        ps.wait_for_function("async () => { const d = await new Promise(r => { const q = indexedDB.open('reject'); q.onsuccess = () => r(q.result) }); const n = await new Promise(r => { const q = d.transaction('outbox').objectStore('outbox').count(); q.onsuccess = () => r(q.result) }); d.close(); return n === 0 }")
+        cs.close()
+        cs, ps = buka()  # HP lain: datanya dari server
+    masuk(ps, 'Nama PIC Cbt')
+    jawab(ps, 'asal', 'Warehouse')
+    ps.locator('#v-jenis .seg button').first.click()
+    if ps.locator('#p0 [data-s="sub"]').count():
+        jawab(ps, 'sub')
+    jawab(ps, 'item', 'ITEM SPV BARU')
+    expect(ps.locator('#v-warna')).to_contain_text('Ungu SPV')
+    expect(ps.locator('#v-warna')).to_contain_text('Jingga SPV')
+    jawab(ps, 'rak', 'S2')
+    cs.close()
+
     if not ONLINE:
         # bagian per user: diatur di Setting, form PIC dan data SPV mengikuti
         c4, p4 = buka()

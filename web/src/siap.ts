@@ -1,6 +1,6 @@
 /* Daftar setelan yang belum beres sebelum aplikasi dipakai, supaya pengaturan awal tinggal diikuti. */
 import { daftarJenis } from '../../server/src/master.js';
-import { bagianPlant, ITEM_BAWAAN, lines, plantList, users, type Master } from './domain';
+import { bagianPlant, bolehItem, dalamBagian, isBox, ITEM_BAWAAN, lines, plantList, users, type Master, type User } from './domain';
 
 export const TAB_SETTING = { jenis: 0, warna: 2, item: 3, defect: 4, user: 5, rak: 6, excel: 7, sheet: 8 };
 export type Kurang = { teks: string; tab: number; plant?: string; opsional?: boolean };
@@ -50,6 +50,22 @@ export function cekSiap(m: Master, tanpaSandi: string[] = []): Kurang[] {
   if (umum) hasil.push({ teks: `${umum} user masih bernama "Nama PIC …"`, tab: TAB_SETTING.user });
   if (tanpaSandi.length) hasil.push({ teks: `${tanpaSandi.length} user belum punya kata sandi`, tab: TAB_SETTING.user });
   return hasil;
+}
+
+/** Keadaan setelan satu plant untuk SPV-nya, dan hal yang perlu dibereskan. */
+export function statusSpv(m: Master, u: User): { status: Record<number, Status>; kurang: Kurang[] } {
+  const d = m.plant[u.plant], n = (x: number) => x.toLocaleString('id-ID'), boleh = bolehItem(m, u), kurang: Kurang[] = [];
+  const item = asli(d?.item).map(l => l.split('|').map(x => x.trim())).filter(x => boleh(x[0], x[1])), rak = asli(d?.rak).length, warna = asli(d?.warna).length;
+  const pipa = (d?.jenis || []).some(j => !isBox(j) && (!u.bagian?.length || dalamBagian(u, { jenis: j, item: '' }))); // rak dan coretan hanya ditanya untuk pipa
+  if (!item.length) kurang.push({ teks: 'Daftar item belum diisi', tab: TAB_SETTING.item });
+  const harga = item.filter(x => !x[3]).length, berat = item.filter(x => !x[4]).length, janggal = item.filter(x => isBox(x[0]) && +(x[4] || '').replace(',', '.') > 100).length;
+  if (harga) kurang.push({ teks: `${n(harga)} item belum ada harga`, tab: TAB_SETTING.item, opsional: true });
+  if (berat) kurang.push({ teks: `${n(berat)} item belum ada berat`, tab: TAB_SETTING.item, opsional: true });
+  if (janggal) kurang.push({ teks: `${n(janggal)} item beratnya di atas 100 kg per box. Periksa, satuannya harus kg`, tab: TAB_SETTING.item });
+  if (pipa && !warna) kurang.push({ teks: 'Warna coretan belum diisi (wajib di form)', tab: TAB_SETTING.warna });
+  if (pipa && !rak) kurang.push({ teks: 'Rak belum diisi', tab: TAB_SETTING.rak, opsional: true });
+  const isi = (x: number, satuan: string, wajib: boolean): Status => (x ? { teks: `${n(x)} ${satuan}`, beres: true } : { teks: wajib ? 'Belum diisi' : 'Tidak dipakai di form Fitting', beres: false, opsional: !wajib });
+  return { status: { 3: isi(item.length, 'item', true), 6: isi(rak, 'rak', pipa), 2: isi(warna, 'warna', pipa) }, kurang };
 }
 
 export type Status = { teks: string; beres: boolean; opsional?: boolean };

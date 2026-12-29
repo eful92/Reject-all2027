@@ -1,9 +1,9 @@
 import { useEffect, useState } from 'react';
-import type { Master } from '../domain';
+import { bolehItem, lines, type Master, type User } from '../domain';
 import { bacaMaster, unduhMaster } from '../excel';
 import { dariTeks, jenisPilihan, rapikanMaster } from '../bacaMaster';
 import { bandingMaster, type Beda } from '../banding';
-import { gabungMaster, keTab } from '../../../server/src/master.js';
+import { bandingPlant, gabungMaster, keTab, terapkanPlant } from '../../../server/src/master.js';
 
 const PETUNJUK = [
   'Template master aplikasi Temuan Reject',
@@ -28,15 +28,26 @@ const TANYA: [string, string][] = [
   ['Hapus item', 'Tidak lewat Excel. Hapus di menu Item, supaya tidak ada yang terhapus tanpa sengaja.'],
 ];
 
+const TANYA_SPV: [string, string][] = [TANYA[0], TANYA[1], ['Ganti daftar rak atau coretan', 'Tab Rak atau Coretan. Isi lengkap, karena daftar lama diganti seluruhnya.'], ['Hapus item', 'Item dipakai bersama semua plant, jadi hanya Admin yang bisa menghapus.']];
+const TAB_SPV = ['Master', 'Rak', 'Coretan'];
+
 /** Update massal dengan satu file Excel: unduh, ubah, upload, periksa, baru simpan. */
-export default function MasterExcel({ master, onTerapkan, awal }: { master: Master; onTerapkan: (m: Master) => Promise<void>; awal?: File | null }) {
+export default function MasterExcel({ master, onTerapkan, awal, spv }: { spv?: User; master: Master; onTerapkan: (m: Master) => Promise<void>; awal?: File | null }) {
   const [pesan, setPesan] = useState('');
   const [cek, setCek] = useState<{ file: string; hasil: Master; beda: Beda[]; salah: string[]; jumlah: Record<string, number>; catatan: string[]; tanpaJenis: number } | null>(null);
   const [sibuk, setSibuk] = useState(false);
   const [mentah, setMentah] = useState<{ nama: string; lembar: Record<string, unknown[][]> } | null>(null);
   const [jenis, setJenis] = useState('');
   const [teks, setTeks] = useState('');
-  const unduh = () => unduhMaster(keTab(master), PETUNJUK).then(() => setPesan('File master-reject.xlsx sudah diunduh. Buka di Excel, lalu lanjut ke langkah 2.'), () => setPesan('File Excel tidak bisa dibuat. Coba lagi saat online.'));
+  /** SPV hanya mengunduh dan mengubah rak, coretan, dan item bagiannya sendiri. */
+  const bolehSpv = spv && bolehItem(master, spv);
+  const isiFile = () => {
+    if (!spv) return keTab(master);
+    const d = master.plant[spv.plant];
+    const t = keTab({ ...master, plant: { [spv.plant]: { ...d, item: lines(d.item).filter(l => { const v = l.split('|').map(x => x.trim()); return bolehSpv!(v[0], v[1]); }).join('\n') } } });
+    return Object.fromEntries(TAB_SPV.map(k => [k, t[k]]));
+  };
+  const unduh = () => unduhMaster(isiFile(), spv ? PETUNJUK.filter(x => !/^(Jenis_|Kategori_)/.test(x)) : PETUNJUK).then(() => setPesan('File master-reject.xlsx sudah diunduh. Buka di Excel, lalu lanjut ke langkah 2.'), () => setPesan('File Excel tidak bisa dibuat. Coba lagi saat online.'));
   const impor = async (file?: File) => {
     if (!file) return;
     setPesan('Membaca file…'); setCek(null);
@@ -45,9 +56,11 @@ export default function MasterExcel({ master, onTerapkan, awal }: { master: Mast
   };
   const olah = (nama: string, lembar: Record<string, unknown[][]>, untuk = '') => {
     const b = rapikanMaster(lembar, master, untuk);
+    if (spv) b.tab = Object.fromEntries(TAB_SPV.filter(k => b.tab[k]).map(k => [k, b.tab[k]]));
     setMentah({ nama, lembar }); setJenis(untuk);
     if (b.galat) { setCek(null); return setPesan(b.galat); }
     const h = gabungMaster(master, b.tab);
+    if (spv) { const x = terapkanPlant(master, spv.plant, bandingPlant(master, h.master, spv.plant), bolehSpv!); h.master = x.master; h.salah.push(...x.salah); }
     setPesan(''); setCek({ file: nama, hasil: h.master, beda: bandingMaster(master, h.master), salah: h.salah, jumlah: h.jumlah, catatan: b.catatan, tanpaJenis: b.tanpaJenis });
   };
   // hasil baca muncul di bawah layar HP: gulir ke sana supaya terlihat
@@ -58,9 +71,9 @@ export default function MasterExcel({ master, onTerapkan, awal }: { master: Mast
   return (
     <div className="card semuamaster">
       <ol className="langkah3">
-        <li><div><b>Unduh file Excel</b><p>Isinya semua master yang sekarang dipakai.</p><button type="button" className="add" onClick={unduh}>Unduh Excel</button></div></li>
+        <li><div><b>Unduh file Excel</b><p>{spv ? `Isinya item, rak, dan coretan ${spv.plant} yang sekarang dipakai.` : 'Isinya semua master yang sekarang dipakai.'}</p><button type="button" className="add" onClick={unduh}>Unduh Excel</button></div></li>
         <li><div><b>Ubah di Excel, lalu simpan</b><p>Boleh juga memakai file sendiri. Yang wajib ada hanya kolom nama item; jenis, sub kategori, article, berat, dan harga dibaca kalau ada. Item berlaku untuk semua plant.</p>
-          <details><summary>Mau mengubah apa?</summary><dl>{TANYA.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></details></div></li>
+          <details><summary>Mau mengubah apa?</summary><dl>{(spv ? TANYA_SPV : TANYA).map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></details></div></li>
         <li><div><b>Upload file yang sudah diubah</b><p>Belum langsung disimpan. Anda bisa memeriksa perubahannya dulu.</p>
           <label className="unggah">Pilih file Excel atau CSV<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" aria-label="Import semua master" onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>
           <details className="tempel"><summary>Atau tempel dari Excel / Google Sheet</summary><textarea rows={5} aria-label="Tempel isi tabel" placeholder="Blok tabel di Excel beserta judul kolomnya, copy, lalu tempel di sini" value={teks} onChange={e => setTeks(e.target.value)} /><button type="button" className="add" disabled={!teks.trim()} onClick={() => olah('Tempelan', { Tempelan: dariTeks(teks) })}>Periksa tempelan</button></details></div></li>
@@ -70,7 +83,7 @@ export default function MasterExcel({ master, onTerapkan, awal }: { master: Mast
         <div className="periksa" role="status">
           <h3>Periksa dulu</h3>
           <p>{cek.file}. Terbaca: {ringkasJumlah(cek.jumlah) || 'tidak ada isi'}.</p>
-          {cek.tanpaJenis > 0 && mentah && <label className="tanpajenis">{n(cek.tanpaJenis)} item tidak punya jenis item. Masukkan ke:<select value={jenis} onChange={e => olah(mentah.nama, mentah.lembar, e.target.value)}><option value="">Pilih jenis item (kalau tidak, dilewati)</option>{jenisPilihan(master).map(x => <option key={x}>{x}</option>)}</select></label>}
+          {cek.tanpaJenis > 0 && mentah && <label className="tanpajenis">{n(cek.tanpaJenis)} item tidak punya jenis item. Masukkan ke:<select value={jenis} onChange={e => olah(mentah.nama, mentah.lembar, e.target.value)}><option value="">Pilih jenis item (kalau tidak, dilewati)</option>{jenisPilihan(master).filter(x => !bolehSpv || bolehSpv(x, '')).map(x => <option key={x}>{x}</option>)}</select></label>}
           {cek.catatan.length > 0 && <ul className="catatanimpor">{cek.catatan.map(x => <li key={x}>{x}</li>)}</ul>}
           {cek.beda.length ? <table><thead><tr><th>Data</th><th>Baru</th><th>Diubah</th><th>Dihapus</th></tr></thead>
             <tbody>{cek.beda.map(b => <tr key={b.nama}><td>{b.nama}</td><td>{n(b.baru)}</td><td>{n(b.ubah)}</td><td className={b.hapus ? 'awas' : ''}>{n(b.hapus)}</td></tr>)}</tbody></table>

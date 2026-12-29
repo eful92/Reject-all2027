@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, kelompok, kelompokSql, pgConfig } from '../src/app.js';
 import { kirimSheet } from '../src/sheet.js';
-import { daftarJenis, gabungMaster, keTab } from '../src/master.js';
+import { bandingPlant, daftarJenis, gabungMaster, keTab, terapkanPlant } from '../src/master.js';
 
 test('database kosong: schema terpasang dari awal', async () => {
   const pg = (await import('pg')).default;
@@ -625,4 +625,53 @@ test('kelompok boleh huruf besar semua dan Sheet mengikutinya', () => {
   assert.deepEqual(daftarJenis(m)[0], ['PIPA PROJECT', 'PIPA PROJECT', 'BTG', 'PE']);
   const h = gabungMaster(m, { Jenis_item: [['Jenis item', 'Kelompok', 'Satuan', 'Sub kategori'], ['PIPA PROJECT', 'Pipa Project', 'BTG', 'PE']] });
   assert.deepEqual([h.master.jenisItem, h.berubah], ['PIPA PROJECT|PIPA PROJECT|BTG|PE', false]);
+});
+
+test('SPV mengubah rak, coretan, dan item bagiannya di plant sendiri', async t => {
+  const bersih = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
+  await bersih.pool.query('TRUNCATE photos, records, master, kv, config, passwords'); // tes sebelumnya mengganti sandi Admin
+  await bersih.close();
+  const app = await createApp({ databaseUrl: process.env.DATABASE_URL, redisUrl: process.env.REDIS_URL, adminPassword: 'rahasia-admin' });
+  await new Promise(r => app.server.listen(0, r));
+  t.after(() => app.close());
+  const call = async (token, method, path, body) => {
+    const res = await fetch(`http://localhost:${app.server.address().port}${path}`, { method, body: body && JSON.stringify(body), headers: token ? { Authorization: `Bearer ${token}` } : {} });
+    return { status: res.status, body: await res.json() };
+  };
+  const masuk = async (nama, password) => (await call(null, 'POST', '/login', { nama, password })).body.token;
+  const admin = await masuk('Admin', 'rahasia-admin');
+  const item = 'PIPA A|Pipa 1|P1|1000|1,5\nFITTING|Elbow|F1|8075|3|LOKAL';
+  const p = jenis => ({ pic: '', warna: 'Merah', rak: 'A1\nB1', item, jenis });
+  const master = { plant: { 'Plant X': p(['PIPA A', 'FITTING']), 'Plant Y': p(['PIPA A', 'FITTING']) }, defect: 'Produksi|Basah', kategori: 'Produksi', jenisItem: 'PIPA A||BTG\nFITTING|FITTING|BX|LOKAL, IMPORT',
+    users: 'Bos|SPV|Plant X|FITTING\nPic|PIC|Plant X|FITTING\nQa|SPV QA|Plant X' };
+  await call(admin, 'PUT', '/master', { master, version: 0 });
+  const token = {};
+  for (const n of ['Bos', 'Pic', 'Qa']) { assert.equal((await call(admin, 'POST', '/password', { nama: n, password: '123' })).status, 200); token[n] = await masuk(n, '123'); }
+  const kini = async () => (await call(admin, 'GET', '/master?segera=1')).body.master;
+
+  const baru = structuredClone(master), x = baru.plant['Plant X'];
+  x.rak = 'A1\nC1'; x.warna = 'Merah\nBiru';
+  x.item = 'PIPA A|Pipa 1|P1|1000|1,5\nFITTING|Elbow 1|F1|9000|3|LOKAL\nFITTING|Tee|F2|5000|2|LOKAL';
+  const ubah = bandingPlant(master, baru, 'Plant X');
+  assert.deepEqual(ubah, { rak: { tambah: ['C1'], hapus: ['B1'] }, warna: { tambah: ['Biru'], hapus: [] }, item: [{ lama: 'elbow', isi: 'FITTING|Elbow 1|F1|9000|3|LOKAL' }, { isi: 'FITTING|Tee|F2|5000|2|LOKAL' }] });
+
+  for (const n of ['Pic', 'Qa']) assert.equal((await call(token[n], 'PUT', '/master/plant', ubah)).status, 403);
+  assert.equal((await call(admin, 'PUT', '/master/plant', ubah)).status, 403);
+  assert.equal((await call(token.Bos, 'PUT', '/master', { master, version: 1 })).status, 403);
+  // perubahan Admin di antaranya tidak tertimpa
+  const a = await kini(); a.plant['Plant X'].rak += '\nZ9';
+  await call(admin, 'PUT', '/master', { master: a, version: (await call(admin, 'GET', '/master?segera=1')).body.version });
+  assert.deepEqual((await call(token.Bos, 'PUT', '/master/plant', ubah)).body.salah, []);
+  let m = await kini();
+  assert.equal(m.plant['Plant X'].rak, 'A1\nZ9\nC1');
+  assert.equal(m.plant['Plant X'].warna, 'Merah\nBiru');
+  assert.equal(m.plant['Plant Y'].rak, 'A1\nB1'); // plant lain tidak berubah
+  for (const q of ['Plant X', 'Plant Y']) assert.equal(m.plant[q].item, x.item); // item satu daftar untuk semua plant
+  assert.equal(m.users, master.users);
+  // di luar bagian, angka salah, nama bentrok: dilewati
+  const h = await call(token.Bos, 'PUT', '/master/plant', { item: [{ lama: 'Pipa 1', isi: 'PIPA A|Pipa 1|P1|1|1' }, { lama: 'pipa 1', isi: 'FITTING|Curi|F9|1|1' }, { isi: 'FITTING|Cap|F3|abc|1' }, { lama: 'tee', isi: 'FITTING|Elbow 1|F2|1|1' }, { isi: 'LAIN|Baru||1|1' }] });
+  assert.equal(h.body.salah.length, 5);
+  assert.deepEqual((await kini()).plant, m.plant);
+  assert.equal((await call(token.Bos, 'PUT', '/master/plant', { item: 'x' })).status, 400);
+  assert.equal(terapkanPlant(m, 'Plant X', bandingPlant(m, m, 'Plant X'), () => true).master.plant['Plant X'].item, m.plant['Plant X'].item);
 });

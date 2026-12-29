@@ -58,6 +58,8 @@ export const kelompokDari = (jenis: string, item: string) =>
 /** Bagian yang masih ada. Kalau semuanya sudah diganti nama atau dihapus, PIC tetap bisa memilih semua jenis, bukan form kosong. */
 export const bagianAktif = (u: User) => (u.bagian || []).filter(b => KELOMPOK[b]?.length);
 export const dalamBagian = (u: User, r: { jenis: string; item: string }) => !u.bagian?.length || u.bagian.includes(kelompokDari(r.jenis, r.item));
+/** Item yang boleh diubah seorang SPV: jenisnya aktif di plant-nya dan termasuk bagiannya. */
+export const bolehItem = (m: Master, u: User) => (jenis: string, item: string) => (m.plant[u.plant]?.jenis || J).includes(jenis) && dalamBagian(u, { jenis, item });
 /** Terapkan daftar jenis item dari master. Isi J dan KELOMPOK diganti di tempat supaya semua layar ikut. */
 let jenisKini = '';
 export function aturJenis(m?: { jenisItem?: string; plant?: Record<string, PlantCfg> }) {

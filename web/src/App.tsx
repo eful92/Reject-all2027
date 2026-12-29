@@ -13,7 +13,7 @@ const QA = lazy(() => import('./pages/QA'));
 const Setting = lazy(() => import('./pages/Setting'));
 const Dashboard = lazy(() => import('./pages/Dashboard'));
 
-const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 3], 'SPV QA': [1, 3], Admin: [1, 2, 3], Manager: [3, 1], Teknisi: [2, 1, 3] };
+const BOLEH: Record<Role, number[]> = { PIC: [0, 1], SPV: [1, 2, 3], 'SPV QA': [1, 3], Admin: [1, 2, 3], Manager: [3, 1], Teknisi: [2, 1, 3] };
 const TABS = [
   ['Input', 'Input temuan', 'M12 5v14M5 12h14'],
   ['Data', 'Data temuan', 'M8 6h13M8 12h13M8 18h13M3 6h.5M3 12h.5M3 18h.5'],
@@ -120,9 +120,9 @@ export default function App() {
               {i === 1 && user.peran === 'SPV QA' && <QA records={terlihat} />}
               {i === 1 && user.peran !== 'SPV QA' && <Data records={terlihat} user={user} onChanged={changed} onInput={() => go(0)} />}
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
-                setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
-                buatPin={session ? buatSemuaPin : undefined}
-                akunAda={session ? async () => (await api('/akun')).json() : undefined} />}
+                setPassword={session && kelola(user) ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
+                buatPin={session && kelola(user) ? buatSemuaPin : undefined}
+                akunAda={session && kelola(user) ? async () => (await api('/akun')).json() : undefined} />}
               {i === 3 && <Dashboard key={user.nama} records={records} user={user} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : user.peran === 'Manager' ? '@manager' : ''} aktif={aktif === 3} />}
             </Suspense>
           </div>

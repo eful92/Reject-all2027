@@ -1,11 +1,12 @@
 import { useEffect, useRef, useState, type CSSProperties, useDeferredValue, useMemo } from 'react';
-import { putKv } from '../db';
-import { areaRak, aturJenis, bagianPlant, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
+import { getMaster, putKv } from '../db';
+import { bandingPlant, terapkanPlant } from '../../../server/src/master.js';
+import { areaRak, aturJenis, bagianPlant, bolehItem, dalamBagian, isBox, J, KELOMPOK, lines, P, plantList, ROLES, users, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
 import { gabung, type Aturan } from '../impor';
 import Teknis from './Teknis';
-import { adaContoh, cekSiap, hapusContoh, statusSetting } from '../siap';
+import { adaContoh, cekSiap, hapusContoh, statusSetting, statusSpv } from '../siap';
 import { useHp } from '../layar';
 import JenisItem from './JenisItem';
 import SandiUser from './SandiUser';
@@ -31,10 +32,18 @@ const MENU: { judul: string; isi: Menu[] }[] = [
 ];
 const SEMUA_MENU = MENU.flatMap(g => g.isi);
 const PER_PLANT = [0, 2, 6];
+/** SPV mengurus plant-nya sendiri: item bagiannya, rak, dan coretan. */
+const menuDari = (id: number, jelas?: string) => { const x = SEMUA_MENU.find(y => y.id === id)!; return jelas ? { ...x, jelas } : x; };
+const MENU_SPV: typeof MENU = [
+  { judul: 'Master plant Anda', isi: [
+    menuDari(3, 'Tambah atau ubah barang, harga, dan beratnya. Daftar ini dipakai bersama plant lain yang memakai jenis yang sama.'), menuDari(6), menuDari(2, 'Warna tanda pada pipa reject yang bisa dipilih PIC di plant Anda.'),
+  ] },
+  { judul: 'Isi banyak sekaligus', isi: [{ ...menuDari(7, 'Item, rak, dan coretan sekaligus lewat satu file Excel. Ikuti tiga langkah ini.'), nama: 'Template Excel', ringkas: 'Item, rak, coretan dalam satu file' }] },
+];
 /** Menu Setting -> tab di Google Sheet yang mengaturnya. */
 const DARI_SHEET: Record<number, string> = { 0: 'Jenis_item', 2: 'Coretan', 3: 'Master', 4: 'Jenis_defect', 6: 'Rak' };
 const PERAN: [string, string][] = [
-  ['PIC', 'Menginput temuan di plant-nya. Masuk dengan PIN.'], ['SPV', 'Melihat, mengubah, dan menghapus temuan di plant-nya. Masuk dengan PIN.'],
+  ['PIC', 'Menginput temuan di plant-nya. Masuk dengan PIN.'], ['SPV', 'Melihat, mengubah, dan menghapus temuan di plant-nya, serta mengatur item, rak, dan coretannya. Masuk dengan PIN.'],
   ['SPV QA', 'Memantau reject asal Produksi di plant-nya. Masuk dengan PIN.'], ['Manager', 'Melihat dashboard semua plant. Masuk dengan kata sandi.'], ['Admin', 'Mengatur semuanya. Masuk dengan kata sandi.'],
 ];
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
@@ -42,8 +51,8 @@ type Col = { t: string; o?: readonly string[]; pilih?: (baris: string[]) => stri
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
 
 /** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
-type TabelProps = { onMassal?: (f: File) => void; judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void; aturan?: Aturan; kelas?: string; tambah?: string; grup?: (v: string) => string };
-function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kelas = '', tambah = '+ Tambah baris', grup, onMassal }: TabelProps) {
+type TabelProps = { bolehHapus?: (v: string[]) => boolean; onMassal?: (f: File) => void; judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void; aturan?: Aturan; kelas?: string; tambah?: string; grup?: (v: string) => string };
+function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kelas = '', tambah = '+ Tambah baris', grup, onMassal, bolehHapus }: TabelProps) {
   const hp = useHp();
   const [buka, setBuka] = useState(0); // di HP baris diringkas; yang diketuk terbuka untuk diubah
   const id = useRef(0);
@@ -54,6 +63,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
     onChange(next.filter(r => r.v.some((x, i) => !cols[i].o && x.trim())).map(r => r.v.map(x => x.replace(/[|\n]/g, ' ').trim()).join('|')).join('\n'));
   };
   const satu = cols.length === 1;
+  const [panjang] = useState(lines(value).length > 8); // daftar panjang: tombol tambah dan baris barunya di atas
   const utama = cols.reduce((a, c, i) => (c.kunci ? i : a), 0);
   const [batas, setBatas] = useState(50); // daftar ribuan baris tidak dirender sekaligus
   const [laporan, setLaporan] = useState<{ teks: string; salah: string[]; file?: File } | null>(null);
@@ -101,6 +111,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
       </div>
       {aturan?.dasar && <button type="button" className="add semua" onClick={() => unduh(semua(), namaFile('master'))}>Unduh semua master ({jumlahSemua.toLocaleString('id-ID')} item)</button>}
       {laporan && <div className="laporan" role="status"><p>{laporan.teks}</p>{laporan.salah.map(x => <small key={x}>{x}</small>)}{onMassal && laporan.file && <button type="button" className="ok" onClick={() => onMassal(laporan.file!)}>Baca otomatis di Update massal</button>}</div>}
+      {!satu && panjang && <button type="button" className="add" onClick={() => { const x = row([]); setCari(''); setRows([x, ...rows]); setBuka(x.id); }}>{tambah}</button>}
       {rows.length > 8 && <input type="search" className="cari" aria-label={`Cari di ${judul}`} placeholder="Cari…" value={cari} onChange={e => setCari(e.target.value)} />}
       {!tampil.length && <p className="kosong">{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada isi.'}</p>}
       {satu && <Keping rows={tampil.map(x => x.r)} apa={cols[0].t.toLowerCase()} grup={grup} onHapus={id => commit(rows.filter(y => y.id !== id))}
@@ -142,13 +153,13 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
               </label>
             );
           })}
-          <button type="button" className="del" aria-label={`Hapus baris ${n + 1}`} title="Hapus baris" onClick={() => commit(rows.filter(y => y.id !== r.id))}>
+          {(!bolehHapus || bolehHapus(r.v)) && <button type="button" className="del" aria-label={`Hapus baris ${n + 1}`} title="Hapus baris" onClick={() => commit(rows.filter(y => y.id !== r.id))}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={HAPUS} /></svg>
-          </button>
+          </button>}
         </div>
       ))}
       {!satu && tampil.length > batas && <button type="button" className="add" onClick={() => setBatas(batas + 200)}>Tampilkan lagi ({tampil.length - batas} baris)</button>}
-      {!satu && <button type="button" className="add" onClick={() => { const x = row([]); setCari(''); setBatas(rows.length + 1); setRows([...rows, x]); setBuka(x.id); }}>{tambah}</button>}
+      {!satu && !panjang && <button type="button" className="add" onClick={() => { const x = row([]); setCari(''); setBatas(rows.length + 1); setRows([...rows, x]); setBuka(x.id); }}>{tambah}</button>}
     </div>
   );
 }
@@ -182,7 +193,8 @@ type Props = {
 export default function Setting({ master, user, onSaved, setPassword, buatPin, akunAda }: Props) {
   const [m, setM] = useState(master);
   const [dirty, setDirty] = useState(false);
-  const [plant, setPlant] = useState(P[0]);
+  const spv = user.peran === 'SPV';
+  const [plant, setPlant] = useState(spv ? user.plant : P[0]);
   const [baru, setBaru] = useState('');
   const [tambah, setTambah] = useState(false);
   const [tab, setTab] = useState<number | null>(null); // null = daftar menu
@@ -193,21 +205,24 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
   const [bentrok, setBentrok] = useState(false);
   const [berkas, setBerkas] = useState<File | null>(null); // file dari menu Item yang diteruskan ke Update massal
   const diterima = useRef(master);
-  const muat = (x: Master) => { aturJenis(x); setM(x); setVersi(v => v + 1); setDirty(false); setBentrok(false); };
+  const dasar = useRef(master); // master saat mulai diubah: perubahan SPV dihitung dari sini
+  const muat = (x: Master) => { aturJenis(x); dasar.current = x; setM(x); setVersi(v => v + 1); setDirty(false); setBentrok(false); };
   useEffect(() => {
     if (master === diterima.current) return;
     diterima.current = master;
-    if (dirty) setBentrok(true); else if (master !== m) muat(master);
+    if (dirty) setBentrok(!spv); else if (master !== m) muat(master);
   }, [master]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ada, setAda] = useState<string[]>();
   const [pinLama, setPinLama] = useState<string[]>([]);
   const cekAkun = () => { akunAda?.().then(x => { setAda(x.nama); setPinLama(x.pinLama || []); }, () => setAda(undefined)); };
   useEffect(() => { cekAkun(); }, [tab, master]); // eslint-disable-line react-hooks/exhaustive-deps
   const tanpaSandi = ada ? users(master).filter(u => !ada.includes(u.nama)).map(u => u.nama) : [];
-  const kurang = cekSiap(m, tanpaSandi).sort((a, b) => +!!a.opsional - +!!b.opsional);
-  const status = statusSetting(m, tanpaSandi);
+  const milikSpv = spv && m.plant[plant] ? statusSpv(m, user) : undefined;
+  const kurang = milikSpv ? milikSpv.kurang : cekSiap(m, tanpaSandi).sort((a, b) => +!!a.opsional - +!!b.opsional);
+  const status = milikSpv ? milikSpv.status : statusSetting(m, tanpaSandi);
   const buka = (t: number | null) => { if (t !== 7) setBerkas(null); setTab(t); scrollTo(0, 0); };
-  const menu = SEMUA_MENU.find(x => x.id === tab);
+  const daftarMenu = spv ? MENU_SPV : MENU, semuaMenu = daftarMenu.flatMap(g => g.isi);
+  const menu = semuaMenu.find(x => x.id === tab);
   const urusan = kurang.filter(k => k.tab === tab);
   const [yakin, setYakin] = useState<'' | 'contoh'>('');
   const d = m.plant[plant];
@@ -231,7 +246,20 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
     setVersi(v => v + 1);
   };
 
+  /** SPV: kirim perubahannya saja, dan terapkan di atas master terbaru di HP ini. */
+  async function simpanSpv(isi: Master) {
+    const ubah = bandingPlant(dasar.current, isi, plant);
+    try {
+      const kini = await getMaster(), h = terapkanPlant(kini, plant, ubah, bolehItem(kini, user));
+      if (h.salah.length) return setSm(`Belum disimpan. ${h.salah.slice(0, 2).join('; ')}${h.salah.length > 2 ? ` dan ${h.salah.length - 2} lagi` : ''}.`);
+      await putKv('master', h.master);
+      if (ubah.item.length + ubah.rak.tambah.length + ubah.rak.hapus.length + ubah.warna.tambah.length + ubah.warna.hapus.length) await enqueue({ t: 'plant', by: user.nama, ubah });
+      diterima.current = h.master; dasar.current = h.master;
+      setM(h.master); setDirty(false); setSm('Perubahan tersimpan.'); onSaved();
+    } catch { setSm('Gagal menyimpan. Penyimpanan HP mungkin penuh.'); }
+  }
   async function simpan(isi = m) {
+    if (spv) return simpanSpv(isi);
     const next = users(isi).some(u => u.peran === 'Admin') ? isi : { ...isi, users: `${isi.users}\nAdmin|Admin|${P[0]}` };
     try {
       await putKv('master', next);
@@ -240,13 +268,17 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
     } catch { setSm('Gagal menyimpan. Penyimpanan HP mungkin penuh.'); }
   }
 
+  // tabel item SPV hanya memuat bagiannya; item lain tidak ikut tersentuh
+  const punyaSpv = (l: string) => { const v = l.split('|').map(x => x.trim()); return !spv || bolehItem(m, user)(v[0], v[1] || ''); };
+  const kelompokBoleh = kelompokItem().filter(k => !spv || KELOMPOK[k].some(s => (d?.jenis || J).includes(s.jenis) && (!user.bagian?.length || user.bagian.includes(k))));
   const tugas = SEMUA_MENU.filter(x => status[x.id] && !status[x.id].beres).sort((a, b) => +!!status[a.id].opsional - +!!status[b.id].opsional);
-  const wajibBeres = [3, 2, 4, 5].filter(x => status[x].beres).length;
+  const wajibBeres = [3, 2, 4, 5].filter(x => status[x]?.beres).length;
+  if (spv && !d) return <p className="empty">Plant Anda ({plant}) belum ada di Setting. Hubungi Admin.</p>;
   return (
     <section id="p2" className={menu ? 'dibuka' : 'beranda'}>
       <div role="navigation" className="menuset" aria-label="Menu setting">
         <button type="button" className="ringkasan" aria-current={!menu || undefined} onClick={() => buka(null)}>Ringkasan</button>
-        {MENU.map(g => (
+        {daftarMenu.map(g => (
           <div key={g.judul}><h3>{g.judul}</h3>
             <div className="grupmenu">
               {g.isi.map(x => {
@@ -263,7 +295,13 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
         ))}
       </div>
       <div id="mf">
-        {!menu && (
+        {!menu && spv && (
+          <div className="card siap">
+            <b className="besar">{kurang.some(k => !k.opsional) ? 'Ada yang perlu dilengkapi' : `Setting ${plant} sudah lengkap`}</b>
+            {kurang.length > 0 && <ol>{kurang.map(k => <li key={k.teks}><button type="button" onClick={() => buka(k.tab)}><span><b>{semuaMenu.find(x => x.id === k.tab)?.nama}</b><small>{k.teks}{k.opsional && ' (boleh menyusul)'}</small></span><i aria-hidden="true">›</i></button></li>)}</ol>}
+          </div>
+        )}
+        {!menu && !spv && (
           <div className="card siap">
             <b className="besar">{wajibBeres === 4 ? 'Siap dipakai' : `${4 - wajibBeres} hal lagi sebelum siap dipakai`}</b>
             <progress max={4} value={wajibBeres} aria-label={`${wajibBeres} dari 4 bagian wajib selesai`} />
@@ -278,7 +316,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
           <button type="button" className="kembali" onClick={() => buka(null)}>‹ Semua setting</button>
           <h2>{menu.nama}</h2><p>{menu.jelas}</p>
         </div>}
-        {tab !== null && PER_PLANT.includes(tab) && <>
+        {tab !== null && !spv && PER_PLANT.includes(tab) && <>
         <div className="pilihplant">
           <label>Untuk plant<select className="pl" aria-label="Plant" value={plant} onChange={e => setPlant(e.target.value)}>{plantList(m).map(n => <option key={n}>{n}</option>)}</select></label>
           <button type="button" aria-expanded={tambah} onClick={() => setTambah(!tambah)}>{tambah ? 'Batal' : '+ Plant'}</button>
@@ -291,19 +329,23 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
         )}
         </>}
         {urusan.length > 0 && <ul className="urusan">{urusan.map(k => <li key={k.teks}>{k.teks}{k.opsional && ' (boleh menyusul)'}{k.plant && k.plant !== plant && <button type="button" onClick={() => setPlant(k.plant!)}>Buka</button>}</li>)}</ul>}
+        {spv && tab !== null && [2, 6].includes(tab) && !(d.jenis || J).some(j => !isBox(j) && dalamBagian(user, { jenis: j, item: '' })) && <p className="darisheet" role="note">Form Fitting tidak menanyakan rak dan coretan, jadi daftar ini boleh dikosongkan.</p>}
         {tab === 0 && (
           <JenisItem key={versi} master={m} plant={plant} onUbah={touch} />
         )}
         {tab === 2 && <Tabel key={key} judul="Daftar warna" berkas={`warna ${plant}`} info={`Warna coretan di ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
         {tab !== null && m.sheet?.includes(DARI_SHEET[tab]) && <p className="darisheet" role="note"><b>Tersambung ke Google Sheet,</b> tab {DARI_SHEET[tab]}. Boleh diubah di sini atau di Sheet, keduanya digabung. Perubahan di sini tidak ditulis ke Sheet.</p>}
         {tab === 3 && <Tabel key={key} kelas="itemtabel" onMassal={f => { setBerkas(f); buka(7); }} judul="Master item" berkas="item"
-          info={sheetTabel().length ? 'Item bawaan sudah tersedia. Daftar ini berisi tambahan dan perubahan, berlaku untuk semua plant.' : 'Cukup diisi sekali. Setiap plant otomatis melihat item yang jenisnya aktif di sana.'} tambah="+ Tambah item"
+          bolehHapus={spv ? v => !lines(dasar.current.plant[plant]?.item).some(l => l.split('|')[1]?.trim().toLowerCase() === v[2].trim().toLowerCase()) : undefined}
+          info={spv ? 'Ketuk item untuk mengubah. Menghapus item hanya bisa lewat Admin.' : sheetTabel().length ? 'Item bawaan sudah tersedia. Daftar ini berisi tambahan dan perubahan, berlaku untuk semua plant.' : 'Cukup diisi sekali. Setiap plant otomatis melihat item yang jenisnya aktif di sana.'} tambah="+ Tambah item"
           cols={[
-            { t: KOLOM_ITEM[0], o: kelompokItem() }, { t: KOLOM_ITEM[1], o: subItem(), opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
+            { t: KOLOM_ITEM[0], o: kelompokBoleh }, { t: KOLOM_ITEM[1], o: subItem(), opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
             { t: KOLOM_ITEM[3] }, { t: KOLOM_ITEM[4], num: true, setengah: true }, { t: KOLOM_ITEM[5], num: true, setengah: true },
           ]}
-          aturan={{ dasar: sheetTabel(), lengkapi: lengkapiItem }}
-          value={lines(d.item).map(x => keTabel(x).join('|')).join('\n')} onChange={v => { const item = lines(v).map(x => dariTabel(x.split('|'))).join('\n'); touch({ ...m, plant: Object.fromEntries(Object.entries(m.plant).map(([p, x]) => [p, { ...x, item }])) }); }} />}
+          aturan={{ dasar: spv ? undefined : sheetTabel(), lengkapi: (isi, lama) => { const h = lengkapiItem(isi, lama); return typeof h !== 'string' && !kelompokBoleh.includes(h[0]) ? `${h[0]} bukan bagian Anda` : h; } }}
+          value={lines(d.item).filter(punyaSpv).map(x => keTabel(x).join('|')).join('\n')} onChange={v => {
+            const asal = new Map(lines(d.item).map(l => [keTabel(l).join('|'), l])); // baris yang tidak diubah tetap persis seperti semula
+            const item = [...lines(d.item).filter(l => !punyaSpv(l)), ...lines(v).map(x => asal.get(x) || dariTabel(x.split('|')))].join('\n'); touch({ ...m, plant: Object.fromEntries(Object.entries(m.plant).map(([p, x]) => [p, { ...x, item }])) }); }} />}
         {tab === 4 && <>
           <Tabel key={`defect-${versi}`} judul="Jenis defect" tambah="+ Tambah defect" info="Asal reject: Produksi, Warehouse, atau Antar Site." cols={[{ t: 'Asal reject', kunci: true }, { t: 'Jenis defect', kunci: true }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
           <Tabel key={`kategori-${versi}`} judul="Handling (penyebab)" berkas="kategori" tambah="+ Tambah handling" info="Pilih jenis item yang memakainya. Semua = muncul di semua jenis." cols={[{ t: 'Category', kunci: true }, { t: 'Berlaku untuk', o: ['Semua', ...J], kunci: true }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
@@ -314,7 +356,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
           {setPassword && buatPin && dirty && <p className="darisheet" role="note">Simpan perubahan dulu, baru buat PIN untuk orang yang baru ditambahkan.</p>}
           {setPassword && buatPin && <SandiUser pinLama={pinLama} master={master} tanpaSandi={tanpaSandi} setPassword={setPassword} buatPin={buatPin} onSelesai={cekAkun} />}
         </>}
-        {tab === 7 && <MasterExcel awal={berkas} master={m} onTerapkan={async next => { aturJenis(next); await simpan(next); setVersi(v => v + 1); }} />}
+        {tab === 7 && <MasterExcel awal={berkas} spv={spv ? user : undefined} master={m} onTerapkan={async next => { aturJenis(next); await simpan(next); setVersi(v => v + 1); }} />}
         {tab === 8 && (user.peran === 'Teknisi' ? <Teknis onMaster={onSaved} /> : <div className="card teknis"><div className="ch"><b>{m.sheet?.length ? 'Tersambung' : 'Belum tersambung'}</b><small>{m.sheet?.length ? `Tab yang dibaca: ${m.sheet.join(', ')}.` : 'Tanpa Google Sheet aplikasi tetap berjalan penuh.'}</small></div>
           <ol className="langkahsheet"><li>Buka menu <b>User & PIN</b>, buat kata sandi untuk akun <b>Teknisi</b>.</li><li>Keluar, lalu masuk sebagai <b>Teknisi</b>.</li><li>Buka menu ini lagi dan ikuti tiga langkahnya.</li></ol></div>)}
         {tab === 6 && <Tabel key={key} judul="Daftar rak" berkas={`rak ${plant}`} info={`Rak di ${plant}.`} cols={[{ t: 'Kode rak' }]} grup={areaRak} value={d.rak || ''} onChange={v => cfg({ rak: v })} />}

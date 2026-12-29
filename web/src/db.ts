@@ -1,4 +1,5 @@
 import { openDB, type DBSchema } from 'idb';
+import type { UbahPlant } from '../../server/src/master.js';
 import { defaultMaster, namaJenis, newUid, normalizeMaster, type Master, type Rec, type Status } from './domain';
 
 export type Op =
@@ -6,6 +7,7 @@ export type Op =
   | { t: 'photo'; by: string; uid: string }
   | { t: 'status'; by: string; uid: string; status: Status; alasan: string }
   | { t: 'edit'; by: string; uid: string }
+  | { t: 'plant'; by: string; ubah: UbahPlant } // SPV: rak, coretan, item
   | { t: 'master'; by: string };
 export type LocalRec = Rec & { remote?: boolean }; // remote = sudah ada di server
 interface Schema extends DBSchema {

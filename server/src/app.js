@@ -7,7 +7,7 @@ import pg from 'pg';
 import { createClient } from 'redis';
 import { pgStore } from './store.js';
 import { kirimSheet } from './sheet.js';
-import { daftarJenis, gabungMaster, keTab } from './master.js';
+import { daftarJenis, gabungMaster, keTab, terapkanPlant } from './master.js';
 
 const scrypt = promisify(scryptCb);
 const PAGE = 500;
@@ -372,6 +372,27 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
         for (const r of buang.rows) await cabut(r.nama);
       }
       return { version: res.rows[0].version };
+    }],
+    // SPV: rak, coretan, dan item di plant-nya. Hanya perubahannya yang dikirim, jadi tidak menimpa perubahan orang lain.
+    ['PUT', /^\/master\/plant$/, async req => {
+      const u = await auth(req);
+      need(u.peran === 'SPV', 403, 'Khusus SPV');
+      const ubah = await json(req, 5_000_000);
+      const daftar = x => x === undefined || (Array.isArray(x) && x.length <= 20_000);
+      need([ubah.item, ubah.rak?.tambah, ubah.rak?.hapus, ubah.warna?.tambah, ubah.warna?.hapus].every(daftar), 400, 'Perubahan tidak valid');
+      const c = await pool.connect();
+      try {
+        await c.query('BEGIN');
+        const m = (await c.query('SELECT data FROM master WHERE id=1 FOR UPDATE')).rows[0]?.data;
+        need(m?.plant[u.plant], 403, 'Plant Anda belum ada di Setting. Hubungi Admin.');
+        const aktif = m.plant[u.plant].jenis || daftarJenis(m).map(r => r[0]), sendiri = jenisSendiri(m);
+        const h = terapkanPlant(m, u.plant, ubah, (j, n) => aktif.includes(j) && (!u.bagian.length || u.bagian.includes(kelompok(j, n, sendiri))));
+        const version = (await c.query('UPDATE master SET version=version+1, data=$1 WHERE id=1 RETURNING version', [h.master])).rows[0].version;
+        await c.query('COMMIT');
+        await redis.del(['master', 'master:ringkas']);
+        return { version, salah: h.salah.slice(0, 20) };
+      } catch (e) { await c.query('ROLLBACK'); throw e; }
+      finally { c.release(); }
     }],
     ['GET', /^\/records$/, async (req, _, url) => {
       const u = await auth(req);

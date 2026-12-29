@@ -68,6 +68,12 @@ async function send(op: Op) {
     await putKv('masterVersion', (await res.json()).version);
     return;
   }
+  if (op.t === 'plant') {
+    const { salah } = await (await api('/master/plant', { method: 'PUT', body: JSON.stringify(op.ubah) })).json();
+    if (salah?.length) await putKv('notice', `Sebagian perubahan tidak disimpan: ${salah.slice(0, 3).join('; ')}${salah.length > 3 ? ` dan ${salah.length - 3} lagi` : ''}`);
+    masterCek = 0; // ambil hasil gabungan dari server
+    return;
+  }
   const rec = await d.get('records', op.uid);
   if (op.t === 'create' && rec) {
     await api('/records', { method: 'POST', body: JSON.stringify(rec) });
@@ -103,10 +109,10 @@ async function push(me: string) {
         blocked.add(id);
         continue;
       }
-      if ((op.t === 'status' || op.t === 'edit' || op.t === 'master') && (e.status === 409 || e.status === 403)) {
+      if ((op.t === 'status' || op.t === 'edit' || op.t === 'master' || op.t === 'plant') && (e.status === 409 || e.status === 403)) {
         // bentrok dengan perangkat lain: ikuti server, dan beri tahu pengguna
         await d.delete('outbox', key);
-        await putKv(op.t === 'master' ? 'masterVersion' : 'rev', 0);
+        await putKv(op.t === 'master' || op.t === 'plant' ? 'masterVersion' : 'rev', 0);
         await putKv('notice', `Perubahan tidak diterapkan: ${e.message}`);
         continue;
       }
@@ -129,7 +135,7 @@ export async function buatSemuaPin(lama = false) {
 
 let masterCek = 0; // master jarang berubah: cukup tiap 5 menit
 async function pullMaster(segera = false) {
-  if ((await (await db).getAll('outbox')).some(o => o.t === 'master')) return; // perubahan lokal belum terkirim
+  if ((await (await db).getAll('outbox')).some(o => o.t === 'master' || o.t === 'plant')) return; // perubahan lokal belum terkirim
   const have = (await getKv<number>('masterVersion')) || 0;
   const body: { version: number; master: Master | null } = await (await api(`/master?have=${have}${segera ? '&segera=1' : ''}`)).json();
   masterCek = Date.now();
