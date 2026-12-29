@@ -600,3 +600,10 @@ test('sub kategori: dibaca dari tab, tersimpan di item, dan bertahan saat import
   const b = gabungMaster({ ...a.master, sheet: ['Jenis_item'], jenisItem: h.master.jenisItem }, tab, a.nama);
   assert.equal(b.master.jenisItem, h.master.jenisItem);
 });
+
+test('ejaan Pipa Standar tetap masuk kelompok Pipa Standart', () => {
+  const m = { plant: { 'Plant A': { item: '', warna: '', jenis: ['Pipa Standart'] } }, defect: 'x|y' };
+  const h = gabungMaster(m, { Jenis_item: [['Jenis item', 'Kelompok', 'Satuan'], ['Pipa Standar', 'Pipa Standar', 'BTG'], ['Fitting', '', 'BX'], ['Lok', '', 'BTG']], Master: [['Jenis item', 'Nama Item'], ['Pipa Retail', 'Pipa A'], ['pipa standart', 'Pipa B']] });
+  assert.equal(h.master.jenisItem, 'Pipa Standar|Pipa Standart|BTG\nFitting|Fitting|BX\nLok||BTG');
+  assert.deepEqual(h.master.plant['Plant A'].item.split('\n').map(x => x.split('|')[0]), ['Pipa Standar', 'Pipa Standar']);
+});

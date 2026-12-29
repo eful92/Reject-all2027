@@ -31,9 +31,11 @@ const rapiSub = (n, v) => (v === '-' ? '-' : [...new Map(String(v || '').split('
 export const subJenis = r => (r[3] === '-' ? [] : (r[3] || '').split(', ').filter(Boolean));
 /** Tulisan baku satu baris; sub kategori bawaan tidak ditulis supaya sama dengan isi Sheet lama. */
 export const tulisJenis = r => (r[3] && !(r[0] === 'Fitting' && r[3] === SUB_FITTING) ? r.slice(0, 4) : r.slice(0, 3)).join('|');
+const STANDART = /^pipa (retail|standar[td]?)$/i; // ejaan yang dipakai orang untuk kelompok yang sama
+const utama = v => (STANDART.test(v) ? 'Pipa Standart' : KELOMPOK_UTAMA.find(u => u.toLowerCase() === v.toLowerCase()));
 /** [nama, kelompok, satuan, sub kategori] tiap jenis. Master lama tanpa daftar memakai bawaan. */
 export const daftarJenis = master => lines(master?.jenisItem || JENIS_BAWAAN).map(l => l.split('|').map(x => x.trim())).filter(x => x[0])
-  .map(([n, k = '', s = '', sub]) => [n, KELOMPOK_UTAMA.includes(k) ? k : '', /^(bx|box|dus)$/i.test(s) ? 'BX' : 'BTG', rapiSub(n, sub)]);
+  .map(([n, k = '', s = '', sub]) => [n, utama(k) || utama(n) || '', /^(bx|box|dus)$/i.test(s) ? 'BX' : 'BTG', rapiSub(n, sub)]);
 
 /** Ambil kolom menurut judul di baris pertama, dalam urutan yang diminta. */
 function kolom(sheet, judul) {
@@ -109,7 +111,7 @@ export function gabungMaster(master, tab, ingatan = []) {
   }
   const kiniJenis = daftarJenis(hasil).map(x => x[0]), subPer = new Map(daftarJenis(hasil).map(r => [r[0], subJenis(r)]));
   const cariSub = (j, v) => { const x = ejaanSub(v).toLowerCase(), s = v && subPer.get(j)?.find(y => ejaanSub(y).toLowerCase() === x); return s ? ejaanSub(s) : ''; };
-  const cariJenis = v => kiniJenis.find(x => x.toLowerCase() === (/^pipa retail$/i.test(v) ? 'pipa standart' : v.toLowerCase()));
+  const cariJenis = v => kiniJenis.find(x => x.toLowerCase() === v.toLowerCase()) || (STANDART.test(v) ? kiniJenis.find(x => STANDART.test(x)) : undefined);
 
   // item
   const item = [], asing = new Set(); // asing: jenisnya sudah diganti nama atau dihapus di aplikasi
