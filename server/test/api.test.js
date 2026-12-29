@@ -2,7 +2,7 @@ import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { createApp, kelompok, kelompokSql, pgConfig } from '../src/app.js';
 import { kirimSheet } from '../src/sheet.js';
-import { gabungMaster, keTab } from '../src/master.js';
+import { daftarJenis, gabungMaster, keTab } from '../src/master.js';
 
 test('database kosong: schema terpasang dari awal', async () => {
   const pg = (await import('pg')).default;
@@ -606,4 +606,11 @@ test('ejaan Pipa Standar tetap masuk kelompok Pipa Standart', () => {
   const h = gabungMaster(m, { Jenis_item: [['Jenis item', 'Kelompok', 'Satuan'], ['Pipa Standar', 'Pipa Standar', 'BTG'], ['Fitting', '', 'BX'], ['Lok', '', 'BTG']], Master: [['Jenis item', 'Nama Item'], ['Pipa Retail', 'Pipa A'], ['pipa standart', 'Pipa B']] });
   assert.equal(h.master.jenisItem, 'Pipa Standar|Pipa Standart|BTG\nFitting|Fitting|BX\nLok||BTG');
   assert.deepEqual(h.master.plant['Plant A'].item.split('\n').map(x => x.split('|')[0]), ['Pipa Standar', 'Pipa Standar']);
+});
+
+test('kelompok boleh huruf besar semua dan Sheet mengikutinya', () => {
+  const m = { plant: { 'Plant A': { item: '', warna: '', jenis: ['PIPA PROJECT'] } }, defect: 'x|y', jenisItem: 'PIPA PROJECT|PIPA PROJECT|BTG|PE' };
+  assert.deepEqual(daftarJenis(m)[0], ['PIPA PROJECT', 'PIPA PROJECT', 'BTG', 'PE']);
+  const h = gabungMaster(m, { Jenis_item: [['Jenis item', 'Kelompok', 'Satuan', 'Sub kategori'], ['PIPA PROJECT', 'Pipa Project', 'BTG', 'PE']] });
+  assert.deepEqual([h.master.jenisItem, h.berubah], ['PIPA PROJECT|PIPA PROJECT|BTG|PE', false]);
 });

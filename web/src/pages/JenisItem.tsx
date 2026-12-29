@@ -16,6 +16,7 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
   const [subBaru, setSubBaru] = useState('');
   const [kel, setKel] = useState<{ asal: string; nama: string } | null>(null);
   const kelompokAda = [...new Set([...Object.keys(KELOMPOK).filter(k => daftar.some(r => r[1] === k)), 'Pipa Standart', 'Pipa Project', 'Fitting'])].filter(k => daftar.some(r => r[1] === k) || !/^pipa standar/i.test(k) || !daftar.some(r => /^pipa standar/i.test(r[1])));
+  const pilihanKelompok = kelompokAda.filter(k => daftar.some(r => r[1] === k) || !daftar.some(r => r[1].toLowerCase() === k.toLowerCase())); // tidak menawarkan ejaan kembar
   const rapi = (x: string) => x.replace(/[|\n,]/g, ' ').replace(/\s+/g, ' ').trim();
   const bersih = rapi(nama);
   const dobel = daftar.some(x => x[0].toLowerCase() === bersih.toLowerCase());
@@ -71,7 +72,7 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
     setKel(null);
   };
   const isian = (v: { kelompok: string; satuan: string }, set: (x: { kelompok: string; satuan: string }) => void, kunci = false) => <>
-    <label>Kelompok di form<select value={v.kelompok} disabled={kunci} onChange={e => { const k = e.target.value; const baru = k === '+' ? rapi(prompt('Nama kelompok baru:') || '') : k; if (k !== '+' || baru) set({ kelompok: baru, satuan: baru === 'Fitting' ? 'BX' : v.satuan }); }}>{[...new Set([...kelompokAda, v.kelompok])].filter(Boolean).map(b => <option key={b}>{b}</option>)}<option value="">Berdiri sendiri</option><option value="+">+ Kelompok baru…</option></select></label>
+    <label>Kelompok di form<select value={v.kelompok} disabled={kunci} onChange={e => { const k = e.target.value; const baru = k === '+' ? rapi(prompt('Nama kelompok baru:') || '') : k; if (k !== '+' || baru) set({ kelompok: baru, satuan: baru === 'Fitting' ? 'BX' : v.satuan }); }}>{[...new Set([...pilihanKelompok, v.kelompok])].filter(Boolean).map(b => <option key={b}>{b}</option>)}<option value="">Berdiri sendiri</option><option value="+">+ Kelompok baru…</option></select></label>
     <label>Satuan<select value={v.satuan} onChange={e => set({ ...v, satuan: e.target.value })}><option value="BTG">Batang (pakai rak dan coretan)</option><option value="BX">Box (pakai scan barcode)</option></select></label>
   </>;
   return (

@@ -35,7 +35,7 @@ const STANDART = /^pipa (retail|standar[td]?)$/i; // ejaan yang dipakai orang un
 const utama = v => KELOMPOK_UTAMA.find(u => u.toLowerCase() === v.toLowerCase()) || (/^pipa standar[td]?$/i.test(v) ? 'Pipa Standart' : undefined);
 /** [nama, kelompok, satuan, sub kategori] tiap jenis. Master lama tanpa daftar memakai bawaan. */
 export const daftarJenis = master => lines(master?.jenisItem || JENIS_BAWAAN).map(l => l.split('|').map(x => x.trim())).filter(x => x[0])
-  .map(([n, k = '', s = '', sub]) => [n, KELOMPOK_UTAMA.find(u => u.toLowerCase() === k.toLowerCase()) || k || utama(n) || '', /^(bx|box|dus)$/i.test(s) ? 'BX' : 'BTG', rapiSub(n, sub)]);
+  .map(([n, k = '', s = '', sub]) => [n, k || utama(n) || '', /^(bx|box|dus)$/i.test(s) ? 'BX' : 'BTG', rapiSub(n, sub)]);
 
 /** Ambil kolom menurut judul di baris pertama, dalam urutan yang diminta. */
 function kolom(sheet, judul) {
@@ -104,7 +104,9 @@ export function gabungMaster(master, tab, ingatan = []) {
   if (jenis.length) {
     // "Pipa Standar" di Sheet mengikuti ejaan kelompok yang dipakai aplikasi
     const standar = daftarJenis(master).map(r => r[1]).find(k => utama(k) === 'Pipa Standart') || 'Pipa Standart';
-    const baku = teks => daftarJenis({ jenisItem: teks }).map(r => tulisJenis([r[0], utama(r[1]) === 'Pipa Standart' ? standar : r[1], r[2], r[3]]));
+    // besar kecil huruf kelompok mengikuti aplikasi: "Pipa Project" di Sheet masuk "PIPA PROJECT"
+    const ejaan = new Map([...KELOMPOK_UTAMA, ...daftarJenis(master).map(r => r[1])].filter(Boolean).map(k => [k.toLowerCase(), k]));
+    const baku = teks => daftarJenis({ jenisItem: teks }).map(r => tulisJenis([r[0], utama(r[1]) === 'Pipa Standart' ? standar : ejaan.get(r[1].toLowerCase()) || r[1], r[2], r[3]]));
     // import Excel lama tanpa kolom Sub kategori: sub yang sudah diatur tetap dipakai
     const adaSub = (tab.Jenis_item[0] || []).map(kecil).includes('sub kategori'), subLama = new Map(daftarJenis(master).map(r => [r[0].toLowerCase(), r[3]]));
     const isi = baku(jenis.map(r => (adaSub || arguments.length > 2 ? r : [...r.slice(0, 3), subLama.get(r[0].toLowerCase()) || '']).join('|')).join('\n'));
