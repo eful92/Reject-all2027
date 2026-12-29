@@ -1,6 +1,6 @@
 // Susunan tab master, dipakai bersama oleh server (Google Sheet) dan aplikasi web (template Excel). Murni: tanpa database.
 export const TAB = {
-  Jenis_item: ['Jenis item', 'Kelompok', 'Satuan'],
+  Jenis_item: ['Jenis item', 'Kelompok', 'Satuan', 'Sub kategori'],
   Master: ['Jenis item', 'Category', 'Article', 'Nama Item', 'BERAT', 'HARGA', 'Plant'],
   Jenis_defect: ['Jenis_cacat', 'Asal Reject', 'jenis_Fisik'],
   Kategori_defect: ['Category', 'Berlaku untuk'],
@@ -13,7 +13,9 @@ export const JENIS_BAWAAN = [
   'Pipa Standart|Pipa Standart|BTG', 'Pipa Project|Pipa Project|BTG', 'Fitting|Fitting|BX', 'Fitting PPR|Fitting|BX', 'HDPE|Pipa Project|BTG', 'Pipa PPR|Pipa Project|BTG',
   'SAFE|Pipa Project|BTG', 'Kelox|Pipa Project|BTG', 'PPSU|Fitting|BTG', 'JACKING|Pipa Project|BTG', 'Lite||BTG', 'Lok||BTG', 'Explas||BTG',
 ].join('\n');
-const CATEGORY = ['Fittng Lokal', 'Fitting Import']; // ejaan mengikuti sheet
+/** Sub kategori bawaan Fitting. Item menyimpannya dengan ejaan sheet: "Fittng Lokal". */
+const SUB_FITTING = 'Fitting Lokal, Fitting Import';
+export const ejaanSub = v => (/^fit+(i?)ng lokal$/i.test(v) ? 'Fittng Lokal' : v);
 
 const rapi = v => String(v ?? '').replace(/[|\r\n\t]+/g, ' ').replace(/\s+/g, ' ').trim();
 const kecil = v => rapi(v).toLowerCase();
@@ -24,9 +26,14 @@ const plantSama = (a, b) => kecil(a).replace(/^plant /, '') === kecil(b).replace
 const angka = v => { const x = /^\d{1,3}(\.\d{3})+$/.test(v) ? v.replace(/\./g, '') : v.replace(',', '.'); return v && !isNaN(+x) ? +x : v; };
 const semuaPlant = v => !v || /^semua( plant)?$/i.test(v);
 
-/** [nama, kelompok, satuan] tiap jenis. Master lama tanpa daftar memakai bawaan. */
+const rapiSub = (n, v) => (v === '-' ? '-' : [...new Map(String(v || '').split(',').map(x => x.replace(/\s+/g, ' ').trim()).filter(Boolean).map(x => [x.toLowerCase(), x])).values()].join(', ')) || (n === 'Fitting' ? SUB_FITTING : '');
+/** Daftar sub kategori sebuah baris jenis. "-" = sengaja dikosongkan. */
+export const subJenis = r => (r[3] === '-' ? [] : (r[3] || '').split(', ').filter(Boolean));
+/** Tulisan baku satu baris; sub kategori bawaan tidak ditulis supaya sama dengan isi Sheet lama. */
+export const tulisJenis = r => (r[3] && !(r[0] === 'Fitting' && r[3] === SUB_FITTING) ? r.slice(0, 4) : r.slice(0, 3)).join('|');
+/** [nama, kelompok, satuan, sub kategori] tiap jenis. Master lama tanpa daftar memakai bawaan. */
 export const daftarJenis = master => lines(master?.jenisItem || JENIS_BAWAAN).map(l => l.split('|').map(x => x.trim())).filter(x => x[0])
-  .map(([n, k = '', s = '']) => [n, KELOMPOK_UTAMA.includes(k) ? k : '', /^(bx|box|dus)$/i.test(s) ? 'BX' : 'BTG']);
+  .map(([n, k = '', s = '', sub]) => [n, KELOMPOK_UTAMA.includes(k) ? k : '', /^(bx|box|dus)$/i.test(s) ? 'BX' : 'BTG', rapiSub(n, sub)]);
 
 /** Ambil kolom menurut judul di baris pertama, dalam urutan yang diminta. */
 function kolom(sheet, judul) {
@@ -93,11 +100,15 @@ export function gabungMaster(master, tab, ingatan = []) {
   const lamaJenis = daftarJenis(master).map(x => x[0]);
   const jenis = [...new Map(kolom(tab.Jenis_item, TAB.Jenis_item).filter(r => r[0]).map(r => [r[0].toLowerCase(), r])).values()];
   if (jenis.length) {
-    const isi = daftarJenis({ jenisItem: jenis.map(r => r.join('|')).join('\n') }).map(r => r.join('|'));
-    hasil.jenisItem = tigaArah(isi, daftarJenis(master).map(r => r.join('|')), dasarUntuk('Jenis_item', isi, dasar.jenis), undefined, x => x.split('|')[0].toLowerCase()).join('\n');
+    const baku = teks => daftarJenis({ jenisItem: teks }).map(tulisJenis);
+    // import Excel lama tanpa kolom Sub kategori: sub yang sudah diatur tetap dipakai
+    const adaSub = (tab.Jenis_item[0] || []).map(kecil).includes('sub kategori'), subLama = new Map(daftarJenis(master).map(r => [r[0].toLowerCase(), r[3]]));
+    const isi = baku(jenis.map(r => (adaSub || arguments.length > 2 ? r : [...r.slice(0, 3), subLama.get(r[0].toLowerCase()) || '']).join('|')).join('\n'));
+    hasil.jenisItem = tigaArah(isi, daftarJenis(master).map(tulisJenis), dasarUntuk('Jenis_item', isi, dasar.jenis && baku(dasar.jenis.join('\n'))), undefined, x => x.split('|')[0].toLowerCase()).join('\n');
     dasarBaru.jenis = isi; dipakai.push('Jenis_item');
   }
-  const kiniJenis = daftarJenis(hasil).map(x => x[0]);
+  const kiniJenis = daftarJenis(hasil).map(x => x[0]), subPer = new Map(daftarJenis(hasil).map(r => [r[0], subJenis(r)]));
+  const cariSub = (j, v) => { const x = ejaanSub(v).toLowerCase(), s = v && subPer.get(j)?.find(y => ejaanSub(y).toLowerCase() === x); return s ? ejaanSub(s) : ''; };
   const cariJenis = v => kiniJenis.find(x => x.toLowerCase() === (/^pipa retail$/i.test(v) ? 'pipa standart' : v.toLowerCase()));
 
   // item
@@ -108,7 +119,7 @@ export function gabungMaster(master, tab, ingatan = []) {
     const untuk = semuaPlant(plant) ? plants : plant.split(/[,;]/).map(x => plants.find(p => plantSama(p, x)));
     if (!jn) { asing.add(nama.toLowerCase()); salah.push(`Master: jenis "${j}" belum ada di daftar jenis item (${nama})`); continue; }
     if (untuk.some(p => !p)) { salah.push(`Master: plant "${plant}" tidak dikenal (${nama})`); continue; }
-    item.push({ untuk, isi: [jn, nama, art, harga, berat, CATEGORY.find(c => c.toLowerCase() === cat.toLowerCase()) || ''] });
+    item.push({ untuk, isi: [jn, nama, art, harga, berat, cariSub(jn, cat)] });
   }
   if (item.length) dipakai.push('Master');
   const hapus = new Set(item.length ? sebelumnya : []);
@@ -142,7 +153,7 @@ export function gabungMaster(master, tab, ingatan = []) {
       const lama = new Map(lines(d.item).map(x => [kunci(x), x.split('|').map(y => y.trim())]));
       const baru = new Map(item.filter(x => x.untuk.includes(p) && !tetap(x.isi[1].toLowerCase(), p)).map(x => [x.isi[1].toLowerCase(), x.isi]));
       const sendiri = lines(d.item).filter(x => !contoh(x) && !baru.has(kunci(x)) && !(hapus.has(kunci(x)) && !sidikItem[kunci(x)] && !(asing.has(kunci(x)) && kiniJenis.includes(x.split('|')[0].trim()))));
-      d.item = [...sendiri, ...[...baru].map(([k, v]) => v.map((x, i) => x || (i === 5 && v[0] !== 'Fitting' ? '' : lama.get(k)?.[i] || '')).join('|').replace(/\|$/, ''))].join('\n');
+      d.item = [...sendiri, ...[...baru].map(([k, v]) => v.map((x, i) => x || (i === 5 && !subPer.get(v[0])?.length ? '' : lama.get(k)?.[i] || '')).join('|').replace(/\|$/, ''))].join('\n');
     }
     for (const [f, nm, per] of [['rak', 'Rak', rak], ['warna', 'Coretan', warna]]) if (per.has(p)) {
       const isi = [...per.get(p)];

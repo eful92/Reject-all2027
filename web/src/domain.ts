@@ -1,11 +1,13 @@
 import katalog from './katalog.json';
-import { daftarJenis, JENIS_BAWAAN, KELOMPOK_UTAMA } from '../../server/src/master.js';
+import { daftarJenis, ejaanSub, JENIS_BAWAAN, KELOMPOK_UTAMA, subJenis } from '../../server/src/master.js';
 // Aturan bisnis, disalin dari form-reject_versi_4.html. Format data sengaja sama.
 export const P = ['Plant Cibitung', 'Plant Lemah Abang', 'Plant Ngoro']; // bawaan; Admin bisa menambah di Setting
 export const plantList = (m: { plant: object }) => Object.keys(m.plant);
 /** Jenis item yang berlaku. Diisi aturJenis() dari master: Admin bisa menambah dan menghapus di Setting atau di Sheet. */
 export const J: string[] = [];
 const infoJenis = new Map<string, { kelompok: string; box: boolean }>();
+let masterKini: { plant?: Record<string, PlantCfg> } | undefined;
+let subPerItem: Map<string, string> | undefined;
 export const ROLES = ['PIC', 'SPV', 'SPV QA', 'Admin', 'Manager'] as const;
 export const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'] as const;
 export const K = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai'] as const;
@@ -35,17 +37,16 @@ const perJenis = new Map<string, string[][]>();
 for (const r of ITEM_BAWAAN) (perJenis.get(r[0]) ?? perJenis.set(r[0], []).get(r[0])!).push(r);
 /* Di form: Jenis item = kelompok, Sub kategori = pilihan di dalamnya.
    Yang disimpan (dan masuk rekap) tetap nilai "Jenis item" dari sheet Master: HDPE, Kelox, Fitting PPR, dst. */
-export type Sub = { label: string; jenis: string; cocok?: (x: string[]) => boolean };
+/** simpan: nilai yang dicatat di baris item supaya masuk sub kategori ini. */
+export type Sub = { label: string; jenis: string; cocok?: (x: string[]) => boolean; simpan?: string };
 const pipa = (x: string[]) => /PIP[AE]/i.test(x[1]); // Kelox berisi pipa dan fitting sekaligus
-const sheet = (kategori?: string) => (x: string[]) => x[5] === kategori;
 const satu = (jenis: string, label = jenis, cocok?: Sub['cocok']): Sub => ({ label, jenis, cocok });
 const SUB_BAWAAN: Record<string, Sub[]> = {
   'Pipa Standart': [satu('Pipa Standart')],
   'Pipa Project': [satu('HDPE'), satu('Kelox', 'Kelox', pipa), satu('Pipa PPR'), satu('SAFE'), satu('JACKING'), satu('Pipa Project', 'Pipa Project lain')],
   Fitting: [
-    satu('Fitting', 'Fitting Lokal', sheet('Fittng Lokal')), satu('Fitting', 'Fitting Import', sheet('Fitting Import')),
+    satu('Fitting'), // dipecah menurut sub kategorinya (bawaan: Fitting Lokal dan Fitting Import)
     satu('Fitting PPR'), satu('PPSU'), satu('Kelox', 'Kelox', x => !pipa(x)),
-    satu('Fitting', 'Fitting lain', sheet(undefined)), // item buatan Admin di Setting
   ],
 };
 export const KELOMPOK: Record<string, Sub[]> = {};
@@ -59,29 +60,42 @@ export const kelompokDari = (jenis: string, item: string) =>
 export const dalamBagian = (u: User, r: { jenis: string; item: string }) => !u.bagian?.length || u.bagian.includes(kelompokDari(r.jenis, r.item));
 /** Terapkan daftar jenis item dari master. Isi J dan KELOMPOK diganti di tempat supaya semua layar ikut. */
 let jenisKini = '';
-export function aturJenis(m?: { jenisItem?: string }) {
+export function aturJenis(m?: { jenisItem?: string; plant?: Record<string, PlantCfg> }) {
+  if (m !== masterKini) { masterKini = m; subPerItem = undefined; }
   const teks = m?.jenisItem || JENIS_BAWAAN;
   if (teks === jenisKini) return;
   jenisKini = teks;
   const daftar = daftarJenis({ jenisItem: teks });
   infoJenis.clear();
+  const pecah = new Map(daftar.filter(r => r[0] !== 'Kelox' && subJenis(r).length).map(r => [r[0], subJenis(r)]));
+  // jenis dengan sub kategori tampil sebagai pilihan-pilihannya, ditambah "lain" untuk item yang belum dikelompokkan
+  const jadiSub = (j: string): Sub[] => {
+    const s = pecah.get(j);
+    return s ? [...s.map(x => ({ label: x, jenis: j, simpan: ejaanSub(x), cocok: (y: string[]) => y[5] === ejaanSub(x) })), { label: `${j} lain`, jenis: j, cocok: y => !s.some(x => y[5] === ejaanSub(x)) }] : [satu(j)];
+  };
   for (const [n, kelompok, satuan] of daftar) infoJenis.set(n, { kelompok, box: satuan === 'BX' });
   J.splice(0, J.length, ...daftar.map(x => x[0]));
   for (const k of Object.keys(KELOMPOK)) delete KELOMPOK[k];
   const bawaan = new Set(Object.values(SUB_BAWAAN).flat().map(s => s.jenis));
-  for (const k of KELOMPOK_UTAMA) KELOMPOK[k] = [...SUB_BAWAAN[k].filter(s => infoJenis.has(s.jenis)), ...daftar.filter(x => !bawaan.has(x[0]) && x[1] === k).map(x => satu(x[0]))];
-  for (const [n, k] of daftar) if (!bawaan.has(n) && !k) KELOMPOK[n] = [satu(n)]; // berdiri sendiri
+  for (const k of KELOMPOK_UTAMA) KELOMPOK[k] = [...SUB_BAWAAN[k].filter(s => infoJenis.has(s.jenis)).flatMap(s => (s.jenis === 'Kelox' || (!pecah.has(s.jenis) && s.jenis !== 'Fitting') ? [s] : jadiSub(s.jenis))), ...daftar.filter(x => !bawaan.has(x[0]) && x[1] === k).flatMap(x => jadiSub(x[0]))];
+  for (const [n, k] of daftar) if (!bawaan.has(n) && !k) KELOMPOK[n] = jadiSub(n); // berdiri sendiri
 }
 /** Jenis bawaan punya aturan khusus (sub kategori, Kelox), jadi kelompoknya tidak bisa dipindah. */
 export const jenisBawaan = new Set(Object.values(SUB_BAWAAN).flat().map(s => s.jenis));
 aturJenis();
 
 const tuple = (r: string[]) => [r[0], r[2], r[3], '', r[4], r[1]];
-const semuaSub = Object.values(SUB_BAWAAN).flat();
-const subRow = (r: string[]) => semuaSub.find(s => s.jenis === r[0] && (s.cocok?.(tuple(r)) ?? true));
-const subByItem = new Map(ITEM_BAWAAN.map(r => [r[2], subRow(r)?.label || '']));
 /** Relasi item → sub kategori (dipakai filter Dashboard). */
-export const subItem = (item: string) => subByItem.get(item) || '';
+export function subItem(item: string) {
+  if (!subPerItem) {
+    subPerItem = new Map();
+    for (const x of [...Object.values(masterKini?.plant || {}).flatMap(d => barisItem(d.item)), ...ITEM_BAWAAN.map(tuple)]) {
+      const s = !subPerItem.has(x[1]) && Object.values(KELOMPOK).flat().find(y => y.jenis === x[0] && (y.cocok?.(x) ?? true));
+      if (s) subPerItem.set(x[1], s.label);
+    }
+  }
+  return subPerItem.get(item) || '';
+}
 // sheet menandai pipa Kelox sebagai fitting; defect-nya harus defect pipa
 const fisikItem = new Map(ITEM_BAWAAN.map(r => [r[2], r[0] === 'Kelox' && pipa(tuple(r)) ? 'Pipa' : r[5]]));
 // master item bisa ribuan baris dan dibaca berkali-kali tiap render: urai sekali saja

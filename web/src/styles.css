@@ -912,4 +912,6 @@ body:has(.masuk)::after{content:none}
 @media(min-width:900px){#toast{top:auto;bottom:24px}}
 @media(max-width:899px){#toast{top:calc(env(safe-area-inset-top,0px) + 4px);padding:10px 14px}}
 .jn .ubah{flex:none;min-height:40px;margin:0;padding:0 12px;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--head);font-size:13px;font-weight:600}
+.jenisubah fieldset{display:grid;gap:6px;margin:0;padding:0;border:0}.jenisubah legend{padding:0;margin-bottom:3px;font-size:13px;font-weight:600}.subbaris{display:grid;grid-template-columns:minmax(0,1fr) 44px;gap:6px}#p2 .subbaris input{margin:0}.subbaris button{min-height:44px;margin:0;padding:0;border:1px solid var(--line);border-radius:10px;background:#fff;color:var(--bad)}#p2 .jenisubah .add{margin:0}
 .jenisubah{display:grid;gap:8px;margin:0 0 4px;padding:12px;border:1px solid var(--line);border-radius:12px;background:#f3f8f6}.jenisubah label{margin:0;font-size:13px}.jenisubah :is(input,select){display:block;width:100%;margin-top:3px}.jenisubah :disabled{opacity:.65}.jenisubah .note{margin:0}.jenisubah .duo{display:grid;grid-template-columns:1fr 1fr;gap:8px}.jenisubah .duo button{min-height:44px;margin:0}.jenisubah .go{background:var(--head);color:#fff;border-color:var(--head)}
+@media(min-width:900px){.jenisbaru{grid-template-columns:1.2fr 1fr 1.3fr 1.2fr auto}}

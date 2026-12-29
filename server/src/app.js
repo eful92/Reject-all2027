@@ -47,7 +47,7 @@ const json = async (req, max = 200_000) => {
 };
 const imageType = b =>
   b[0] === 0xff && b[1] === 0xd8 ? 'image/jpeg'
-    : b.toString('latin1', 0, 4) === '\x89PNG' ? 'image/png'
+    : b.toString('hex', 0, 4) === '89504e47' ? 'image/png'
     : b.toString('ascii', 0, 4) === 'RIFF' && b.toString('ascii', 8, 12) === 'WEBP' ? 'image/webp'
       : b.toString('ascii', 4, 12) === 'ftypavif' ? 'image/avif' : null;
 

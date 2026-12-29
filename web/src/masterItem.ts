@@ -6,8 +6,6 @@ export const KOLOM_ITEM = ['Jenis item', 'Sub kategori', 'Nama item', 'Article n
 export const kelompokItem = () => Object.keys(KELOMPOK).filter(k => KELOMPOK[k].length);
 export const subItem = () => [...new Set(Object.values(KELOMPOK).flat().map(s => s.label))];
 export const subDari = (kelompok: string) => (KELOMPOK[kelompok] || []).map(s => s.label);
-/** Fitting Lokal/Import tidak terbaca dari nama jenis, jadi category sheet ikut disimpan. */
-const CATEGORY: Record<string, string> = { 'Fitting Lokal': 'Fittng Lokal', 'Fitting Import': 'Fitting Import' };
 const catSheet = new Map(ITEM_BAWAAN.map(r => [r[2], r[1]]));
 const sama = (a: string, b: string) => a.toLowerCase() === b.toLowerCase();
 
@@ -19,8 +17,8 @@ export function keTabel(baris: string): string[] {
   return [k, sub?.label || jenis, nama, art, harga, berat];
 }
 export function dariTabel([k, sub, nama, art, harga, berat]: string[]) {
-  const jenis = KELOMPOK[k]?.find(s => s.label === sub)?.jenis || sub;
-  return [jenis, nama, art, harga, berat, ...(CATEGORY[sub] ? [CATEGORY[sub]] : [])].join('|');
+  const s = KELOMPOK[k]?.find(x => x.label === sub);
+  return [s?.jenis || sub, nama, art, harga, berat, ...(s?.simpan ? [s.simpan] : [])].join('|');
 }
 /** Seluruh item sheet dalam bentuk tabel. */
 export const sheetTabel = () => ITEM_BAWAAN.map(r => keTabel([r[0], r[2], r[3], '', r[4], r[1]].join('|')));

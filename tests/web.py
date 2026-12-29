@@ -602,6 +602,18 @@ with sync_playwright() as p:
         ubah.get_by_label('Nama').fill('Valve Box')
         ubah.get_by_label('Satuan').select_option('BX')
         ubah.get_by_role('button', name='Pakai').click()
+        # sub kategori: tambah, ubah nama, hapus, tidak boleh kembar
+        kartu.get_by_role('button', name='Ubah Valve Box').click()
+        for i, x in enumerate(('Kecil', 'Sedang', 'kecil')):
+            ubah.get_by_role('button', name='+ Tambah sub kategori').click()
+            ubah.get_by_label(f'Sub kategori {i + 1}', exact=True).fill(x)
+        expect(ubah.get_by_role('button', name='kembar')).to_be_disabled()
+        ubah.get_by_role('button', name='Hapus sub kategori kecil', exact=True).last.click()
+        ubah.get_by_role('button', name='Pakai').click()
+        kartu.get_by_role('button', name='Ubah Valve Box').click()
+        ubah.get_by_label('Sub kategori 2', exact=True).fill('Besar')
+        ubah.get_by_role('button', name='Pakai').click()
+        expect(kartu.locator('.jn', has_text='Valve Box')).to_contain_text('Sub: Kecil, Besar')
         kartu.get_by_role('button', name='Ubah Pipa Standart').click()
         expect(ubah.get_by_label('Nama')).to_be_disabled()
         ubah.get_by_role('button', name='Batal').click()
@@ -615,8 +627,8 @@ with sync_playwright() as p:
             pj.get_by_role('button', name='Unduh Excel').click()
         buku = openpyxl.load_workbook(open(d.value.path(), "rb"))
         assert buku.sheetnames == ['Petunjuk', 'Jenis_item', 'Master', 'Jenis_defect', 'Kategori_defect', 'Rak', 'Coretan'], buku.sheetnames
-        assert ['Valve Box', None, 'BX'] in [[c.value for c in b] for b in buku['Jenis_item'].iter_rows()]
-        buku['Master'].append(['Valve Box', None, 'V-77', 'VALVE UJI', 0.5, 12500, 'Cibitung'])
+        assert ['Valve Box', None, 'BX', 'Kecil, Besar'] in [[c.value for c in b] for b in buku['Jenis_item'].iter_rows()]
+        buku['Master'].append(['Valve Box', 'besar', 'V-77', 'VALVE UJI', 0.5, 12500, 'Cibitung'])
         buku['Master'].append(['Tidak Ada', None, None, 'X', None, None, None])
         for rak in ('A1-B1', 'C2-D1'):
             buku['Rak'].append(['Plant Cibitung', rak])

@@ -585,3 +585,18 @@ test('gabungMaster: perubahan di aplikasi tidak ditimpa Sheet yang belum berubah
   // import Excel (tanpa ingatan): isi file menang
   assert.equal(gabungMaster({ ...m, sheet: a.dipakai }, tab).master.jenisItem.includes('Conduit'), false);
 });
+
+test('sub kategori: dibaca dari tab, tersimpan di item, dan bertahan saat import lama', () => {
+  const m = { plant: { 'Plant A': { item: '', warna: '', jenis: ['Pipa Standart', 'Fitting'] } }, defect: 'x|y' };
+  const J = [['Jenis item', 'Kelompok', 'Satuan', 'Sub kategori'], ['Pipa Standart', 'Pipa Standart', 'BTG', 'AW, D , aw'], ['Fitting', 'Fitting', 'BX', '']];
+  const M = [['Jenis item', 'Category', 'Nama Item'], ['Pipa Standart', 'd', 'Pipa D4'], ['Pipa Standart', 'ngawur', 'Pipa Z'], ['Fitting', 'Fitting Lokal', 'Elbow']];
+  const h = gabungMaster(m, { Jenis_item: J, Master: M });
+  assert.equal(h.master.jenisItem, 'Pipa Standart|Pipa Standart|BTG|aw, D\nFitting|Fitting|BX');
+  assert.deepEqual(h.master.plant['Plant A'].item.split('\n'), ['Pipa Standart|Pipa D4||||D', 'Pipa Standart|Pipa Z|||', 'Fitting|Elbow||||Fittng Lokal']);
+  const lama = gabungMaster(h.master, { Jenis_item: J.map(r => r.slice(0, 3)) }); // file tanpa kolom Sub kategori
+  assert.equal(lama.berubah, false);
+  // Sheet tanpa kolom Sub kategori: sub yang diatur di aplikasi tidak hilang
+  const tab = { Jenis_item: J.map(r => r.slice(0, 3)) }, a = gabungMaster(m, tab, []);
+  const b = gabungMaster({ ...a.master, sheet: ['Jenis_item'], jenisItem: h.master.jenisItem }, tab, a.nama);
+  assert.equal(b.master.jenisItem, h.master.jenisItem);
+});
