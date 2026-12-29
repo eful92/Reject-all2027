@@ -18,6 +18,7 @@ const SCRIPT_URL = /^https:\/\/script\.google\.com\/(a\/macros\/[^/]+|macros)\/s
 /** Jeda pengambilan master dari Sheet. */
 const JEDA_MASTER = 5 * 60_000;
 const TTL = 60 * 60 * 24 * 30;
+const TTL_PIN = TTL * 120; // sekitar 10 tahun: di HP yang sama PIN cukup sekali, sampai Keluar atau PIN diganti Admin
 /** Peran yang masuk dengan memilih nama lalu PIN. Peran dengan akses lebih luas memakai kata sandi. */
 const PERAN_PIN = ['PIC', 'SPV', 'SPV QA'];
 const PIN = /^\d{3}$/; // sengaja pendek supaya mudah diingat; penebak ditahan oleh batasi()
@@ -261,7 +262,8 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       need(user, 401, 'Nama atau kata sandi salah');
       await redis.del(key);
       const token = randomBytes(32).toString('hex');
-      await redis.multi().set('session:' + token, user.nama, { EX: TTL }).sAdd('sessions:' + user.nama, token).expire('sessions:' + user.nama, TTL).exec();
+      const umur = PERAN_PIN.includes(user.peran) ? TTL_PIN : TTL;
+      await redis.multi().set('session:' + token, user.nama, { EX: umur }).sAdd('sessions:' + user.nama, token).expire('sessions:' + user.nama, umur).exec();
       return { ...user, token, pin: row.pin };
     }],
     // layar masuk: plant dan nama saja, hanya peran yang memakai PIN

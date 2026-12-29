@@ -117,7 +117,7 @@ function Pin({ orang, onKembali, onDone }: { orang: Orang; onKembali: () => void
           <button className="go" disabled={busy}>{busy ? 'Memeriksa…' : 'Masuk'}</button>
         </form>
       )}
-      <p className="muat">{busy ? 'Memeriksa…' : `Lupa ${orang.pin ? 'PIN' : 'sandi'}? Minta Admin membuatkan yang baru.`}</p>
+      <p className="muat">{busy ? 'Memeriksa…' : `${orang.pin ? 'Cukup sekali di HP ini. ' : ''}Lupa ${orang.pin ? 'PIN' : 'sandi'}? Minta Admin membuatkan yang baru.`}</p>
     </div>
   );
 }

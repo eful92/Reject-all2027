@@ -36,6 +36,7 @@ async function buangSalinan() {
 }
 
 export async function login(nama: string, password: string) {
+  navigator.storage?.persist?.().catch(() => {}); // minta browser tidak menghapus sesi dan data yang belum terkirim
   const s: Session = await (await api('/login', { method: 'POST', body: JSON.stringify({ nama, password }) })).json();
   const d = await db;
   if ((await getKv<string>('cacheOwner')) !== s.nama) {

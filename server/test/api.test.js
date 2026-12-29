@@ -526,6 +526,8 @@ test('PIN: daftar nama, PIN massal, aturan, dan batas percobaan', async t => {
   await app.pool.query("UPDATE passwords SET hash=$1 WHERE nama='Qa'", [garam.toString('hex') + ':' + scryptSync('480213', garam, 32).toString('hex')]);
   const digit = async n => (await call(null, 'GET', '/pengguna')).body.user.find(u => u.nama === n).digit;
   assert.deepEqual([(await masuk('Qa', '480213')).status, await digit('Qa'), await digit('Budi'), (await call(admin, 'GET', '/akun')).body.pinLama], [200, 6, 3, ['Qa']]);
+  const hari = async nama => +(await app.pool.query("SELECT extract(epoch FROM max(expires_at) - now()) / 86400 AS n FROM kv WHERE k LIKE 'session:%' AND v=$1", [nama])).rows[0].n;
+  if (!process.env.REDIS_URL) assert.deepEqual([await hari('Qa') > 3000, await hari('Admin') < 31], [true, true], 'PIN cukup sekali, Admin tetap 30 hari');
   const diganti = (await call(admin, 'POST', '/pin/massal?lama=1')).body.user;
   assert.deepEqual([diganti.map(u => u.nama), await digit('Qa'), (await masuk('Qa', '480213')).status, (await masuk('Qa', diganti[0].pin)).status], [['Qa'], 3, 401, 200]);
   // serentak pun hanya 10 yang sempat diperiksa

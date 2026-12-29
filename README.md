@@ -33,4 +33,4 @@ Aplikasi yang sama juga bisa ditampilkan dari Vercel, dengan server dan data yan
 
 ## Login
 
-PIC, SPV, dan SPV QA memilih plant, memilih nama, lalu memasukkan PIN 6 angka. PIN dibuat Admin di Setting → User & PIN (bisa sekaligus untuk semua, hasilnya diunduh sebagai Excel). Admin, Manager, dan Teknisi memakai kata sandi. Salah 10 kali: terkunci 15 menit. Daftar nama terlihat oleh siapa pun yang membuka alamat aplikasi.
+PIC, SPV, dan SPV QA memilih plant, memilih nama, lalu memasukkan PIN 3 angka (PIN lama 6 angka berlaku sampai diganti). PIN hanya diminta sekali per HP, sampai Keluar atau PIN diganti Admin; Admin, Manager, dan Teknisi masuk ulang tiap 30 hari. PIN dibuat Admin di Setting → User & PIN (bisa sekaligus untuk semua, hasilnya diunduh sebagai Excel). Admin, Manager, dan Teknisi memakai kata sandi. Salah 10 kali: terkunci 15 menit. Daftar nama terlihat oleh siapa pun yang membuka alamat aplikasi.
