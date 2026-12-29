@@ -919,3 +919,18 @@ body:has(.masuk)::after{content:none}
 .kelompokform form{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:6px;padding:6px 0}#p2 .kelompokform input{margin:0}.kelompokform form button{min-height:44px;margin:0;padding:0 12px}.kelompokform .go{background:var(--head);color:#fff;border-color:var(--head)}
 .tempel{margin-top:8px}.tempel textarea{width:100%;margin-top:6px;font-size:14px}.catatanimpor{margin:8px 0;padding-left:18px;font-size:13.5px}.tanpajenis{display:block;margin:8px 0;padding:10px 12px;border-radius:12px;background:#f3e7d3;font-size:14px}.tanpajenis select{display:block;width:100%;margin-top:6px}.laporan .ok{margin-top:8px;padding:0 16px;min-height:44px}
 .semuamaster .periksa{scroll-margin-top:72px}
+
+/* Pilih jenis defect: kelompok bisa digeser, tombol dua kolom, Selesai di jangkauan jempol */
+.pilihdefect header{padding:4px 6px 4px 16px}.pilihdefect .silang{width:44px;min-height:44px;padding:0;border:0;background:none;font-size:18px;color:var(--mut)}
+.grupdefect{flex:none;display:flex;gap:6px;overflow-x:auto;padding:0 12px 8px;scrollbar-width:none;border-bottom:1px solid var(--line)}.grupdefect::-webkit-scrollbar{display:none}
+.grupdefect button{flex:none;min-height:44px;padding:0 14px;border:1px solid var(--line);border-radius:22px;background:#fff;font-size:14px;white-space:nowrap}.grupdefect button.on{background:var(--head);border-color:var(--head);color:#fff}
+.pilihdefect .isi{padding:0 12px 16px;overscroll-behavior:contain}.pilihdefect h4{margin:14px 0 6px;font-size:13.5px;font-weight:600;color:var(--mut)}.pilihdefect section:first-child>div:first-child{margin-top:12px}
+.pilihdefect section>div{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:8px}
+.pilihdefect.pilih .isi button{display:flex;align-items:center;justify-content:space-between;gap:6px;min-height:52px;padding:6px 12px;border:1px solid var(--line);border-radius:12px;font-size:15px;line-height:1.25;overflow-wrap:anywhere}
+.pilihdefect.pilih .isi button.on{background:#e0ece8;border-color:var(--head);color:var(--head);font-weight:600;box-shadow:inset 0 0 0 1px var(--head)}.pilihdefect .isi button.on::after{content:"✓";flex:none}
+.pilihdefect footer{flex:none;padding:8px 12px calc(8px + env(safe-area-inset-bottom,0px));border-top:1px solid var(--line);background:#fff}
+.pilihdefect .tutup{width:100%;min-height:52px;border-radius:14px;background:var(--head);border-color:var(--head);color:#fff;font-size:16px;font-weight:600}
+.terpilihdefect{display:flex;gap:6px;overflow-x:auto;margin-bottom:8px;scrollbar-width:none}.terpilihdefect button{flex:none;display:flex;align-items:center;gap:8px;min-height:40px;padding:0 12px;border:0;border-radius:20px;background:#e0ece8;color:var(--head);font-size:14px;white-space:nowrap}.terpilihdefect i{font-style:normal;color:var(--mut)}
+.seg+.semuadefect{margin-top:6px}dialog.edit fieldset:has(.semuadefect,.seg){max-height:none;overflow:visible;padding:8px 10px 10px}dialog.edit .semuadefect{min-height:48px}
+dialog.edit fieldset .seg{gap:6px}dialog.edit fieldset .seg button{flex:0 1 auto;min-width:0;min-height:44px;padding:4px 14px;border-radius:12px;font-size:14.5px;line-height:1.25}dialog.edit fieldset .seg button.on{background:#e0ece8;border-color:var(--head);color:var(--head);box-shadow:inset 0 0 0 1px var(--head)}
+@media(max-width:374px){.appsheet .duo label.cam{min-width:0;padding-left:4px;padding-right:4px;gap:5px;font-size:13.5px}.appsheet .duo{gap:6px}}

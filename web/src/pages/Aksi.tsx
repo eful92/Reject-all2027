@@ -2,6 +2,7 @@ import { useEffect, useState } from 'react';
 import { db, getMaster, type LocalRec } from '../db';
 import { defectUntuk, isBox, items, lines, nilai, num, qtyOk, type Master, type User } from '../domain';
 import { enqueue } from '../sync';
+import PilihDefect, { IsianDefect, useSering } from './PilihDefect';
 
 /** Edit dan hapus temuan untuk SPV (plant-nya) dan Admin. Hapus hanya menandai, datanya tetap tersimpan. */
 export default function Aksi({ r, user, onChanged }: { r: LocalRec; user: User; onChanged: () => void }) {
@@ -36,9 +37,11 @@ function Edit({ r, tutup, simpan }: { r: LocalRec; tutup: () => void; simpan: (r
   const [defect, setDefect] = useState(() => r.defect.split(', ').filter(Boolean));
   const [salah, setSalah] = useState('');
   useEffect(() => { getMaster().then(setM); }, []);
+  const [buka, setBuka] = useState(false);
+  const pilihanDefect = m ? [...new Set([...defectUntuk(m, r.asal, r.jenis, f.item), ...r.defect.split(', ').filter(Boolean)])] : [];
+  const sering = useSering(r.asal, pilihanDefect, r.uid);
   if (!m) return null;
   const daftarItem = items(m, r.plant, r.jenis).map(x => x[1]);
-  const pilihanDefect = [...new Set([...defect, ...defectUntuk(m, r.asal, r.jenis, f.item)])];
   const set = (k: keyof LocalRec) => (e: { target: { value: string } }) => setF({ ...f, [k]: e.target.value });
   const pilih = (label: string, k: 'kategori' | 'warna' | 'rak', daftar: string[]) => (
     <label>{label}<select value={f[k]} onChange={set(k)}>{[...new Set([f[k], ...daftar])].map(v => <option key={v} value={v}>{v || '-'}</option>)}</select></label>
@@ -64,8 +67,9 @@ function Edit({ r, tutup, simpan }: { r: LocalRec; tutup: () => void; simpan: (r
       <datalist id={'item-' + r.uid}>{daftarItem.map(n => <option key={n} value={n} />)}</datalist>
       <label>Qty<input inputMode="numeric" value={f.qty} onChange={set('qty')} /></label>
       <fieldset><legend>Jenis defect</legend>
-        {pilihanDefect.map(d => <label key={d}><input type="checkbox" checked={defect.includes(d)} onChange={e => setDefect(e.target.checked ? [...defect, d] : defect.filter(x => x !== d))} />{d}</label>)}
+        <IsianDefect list={pilihanDefect} nilai={defect} sering={sering} onUbah={setDefect} onBuka={() => setBuka(true)} />
       </fieldset>
+      {buka && <PilihDefect list={pilihanDefect} nilai={defect} sering={sering} onUbah={setDefect} onTutup={() => setBuka(false)} />}
       {pilih('Kategori', 'kategori', lines(m.kategori).map(l => l.split('|')[0].trim()))}
       {rak && <>
         <label>No. Tumpak<input value={f.tumpak} onChange={set('tumpak')} /></label>

@@ -42,6 +42,23 @@ def isi(pg):
     jawab(pg, 'warna')
 
 
+def cek_defect(pg):
+    # layar pilih defect: semua defect terjangkau tanpa mengetik, cari per kata, terpilih tampil di bawah
+    pg.locator('#v-defect .fld').click()
+    d = pg.locator('.pilihdefect')
+    n = int(d.locator('input').get_attribute('placeholder').split()[2])
+    assert n > 60 and len(set(d.locator('section .isi button, .isi section button').all_inner_texts())) == n
+    d.locator('.grupdefect button', has_text='Uji lab').click()
+    expect(d.locator('.isi button')).to_have_count(6)
+    d.locator('input').fill('hilang stempel')
+    expect(d.locator('.isi button')).to_have_text(['Stempel Sebagian Hilang', 'Stempel Hilang'])
+    d.locator('.isi button').last.click()
+    expect(d.locator('.tutup')).to_have_text('Selesai (2)')
+    d.get_by_role('button', name='Hapus Stempel Hilang').click()
+    d.locator('.tutup').click()
+    expect(pg.locator('#v-defect .seg .on')).to_have_count(1)
+
+
 def tab(pg, nama):
     pg.locator('nav button', has_text=nama).click()
 
@@ -149,6 +166,7 @@ with sync_playwright() as p:
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Lengkapi')
     isi(pg)
+    cek_defect(pg)
     pg.fill('#qty', '1.5')
     pg.click('.save')
     expect(pg.locator('#msg')).to_contain_text('Qty')

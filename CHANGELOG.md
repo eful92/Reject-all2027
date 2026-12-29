@@ -1,6 +1,7 @@
 # Changelog
 
 - 2026-12-29: Dashboard: kartu Reject per Lokasi menampilkan qty, tonase, dan rupiah sekaligus (area, rak, grafik 12 bulan, rincian) tanpa tombol pilih. Istilah Nilai diganti Rupiah.
+- 2026-12-29: **Pilih jenis defect** dikelompokkan otomatis (Socket, Potongan, Ukuran, dst.), dua kolom, yang sering dipakai langsung tampil di form. Semua defect terjangkau (dulu hanya 60 pertama). PIN 3 angka dan cukup sekali per HP.
 - 2026-12-28: **Setting dirombak**: daftar menu berpenjelasan, satu halaman satu urusan, dan ringkasan hal yang belum siap. **Update massal** tiga langkah dengan pratinjau (baru, diubah, dihapus, baris salah) sebelum disimpan. Rak dan coretan diketik beberapa sekaligus. Menu Daftar PIC dihapus karena sudah digantikan User & PIN.
 - 2026-12-28: Master ribuan item: batas simpan naik dari 2 MB ke 10 MB, dan server tidak lagi membaca seluruh master di setiap permintaan.
 - 2026-12-28: Vercel cukup impor dan Deploy, tanpa variabel: `/api` diteruskan ke Supabase.

@@ -3,6 +3,7 @@ import { db, type LocalRec } from '../db';
 import { bagianAktif, defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, type Sub, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
 import { enqueue } from '../sync';
+import PilihDefect, { IsianDefect, useSering } from './PilihDefect';
 import '../motion';
 
 const kosong = (): Form => ({ tgl: today(), asal: '', plant: '', pic: '', jenis: '', scan: '', boxid: '', artikel: '', item: '', defect: [], kategori: '', qty: '1', harga: '', total: '', tonase: '', rak: '', tumpak: '', warna: '', asalplant: '', nosj: '', tglkirim: '', tglsampai: '' });
@@ -72,6 +73,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const box = f.jenis ? isBox(f.jenis) : !!KELOMPOK[grup]?.some(s => isBox(s.jenis));
   const barang = [...new Set((sub ? [sub] : subs).flatMap(s => isiSub(s).map(x => x[1])))];
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
+  const sering = useSering(f.asal, semuaDefect, f.item);
   const lepas = { item: '', scan: '', boxid: '', artikel: '' };
   const change = (k: string, v: string) => {
     if (k === 'jenis') {
@@ -158,19 +160,19 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     jenis: daftarGrup, sub: subs.map(x => x.label), item: barang, defect: semuaDefect, kategori: kategoriList(master, f.asal, f.jenis), warna: lines(cfg?.warna), rak: lines(cfg?.rak),
   };
   const nilaiKini = (k: string) => (k === 'jenis' ? grup : k === 'sub' ? subAktif : String(f[k as 'plant']));
-  const dipilih = (k: string, v: string) => (k === 'defect' ? f.defect.includes(v) : nilaiKini(k) === v);
-  const pilih = (k: string, v: string) => (k === 'defect' ? set({ defect: f.defect.includes(v) ? f.defect.filter(x => x !== v) : [...f.defect, v] }) : change(k, v));
+  const dipilih = (k: string, v: string) => nilaiKini(k) === v;
   const isian = (k: string, req = true) => {
     const list = pilihan[k], kunci = user.peran === 'PIC' && (k === 'plant' || k === 'pic');
-    const tombol = !['item', 'defect', 'rak'].includes(k) && list.length <= 6;
-    const teks = k === 'defect' ? f.defect.join(', ') : nilaiKini(k);
+    const tombol = !['item', 'rak'].includes(k) && list.length <= 6;
+    const teks = nilaiKini(k);
     return (
       <div className="baris" data-s={k}>
         <span className={'lb' + (req ? ' req' : '')}>{judul[k]}</span>
         <div id={'v-' + k}>
-          {kunci ? <input readOnly value={teks} aria-label={judul[k]} />
+          {k === 'defect' ? <IsianDefect list={list} nilai={f.defect} sering={sering} onUbah={defect => set({ defect })} onBuka={() => setPick(k)} />
+            : kunci ? <input readOnly value={teks} aria-label={judul[k]} />
             : tombol ? <div className="seg">
-              {list.map(o => <button type="button" key={o} aria-pressed={dipilih(k, o)} className={dipilih(k, o) ? 'on' : ''} onClick={() => pilih(k, o)}>{o}</button>)}
+              {list.map(o => <button type="button" key={o} aria-pressed={dipilih(k, o)} className={dipilih(k, o) ? 'on' : ''} onClick={() => change(k, o)}>{o}</button>)}
               {!list.length && <span>Isi pilihan di atasnya dulu.</span>}
             </div>
               : <button type="button" className="fld" aria-label={`${judul[k]}: ${teks || 'belum dipilih'}`} onClick={() => setPick(k)}><span className={teks ? '' : 'ph'}>{teks || 'Pilih'}</span><span>▾</span></button>}
@@ -254,20 +256,20 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
         <button type="button" id="cancel" onClick={() => { if (yakin) { setYakin(false); reset(true); } else setYakin(true); }}>{yakin ? 'Ketuk lagi' : 'Batal'}</button>
         <button className="save">Simpan temuan</button>
       </div>
-      {pick && <Pilih judul={judul[pick]} list={pilihan[pick]} aktif={v => dipilih(pick, v)} banyak={pick === 'defect'}
-        onPilih={v => { pilih(pick, v); if (pick !== 'defect') setPick(null); }} onTutup={() => setPick(null)} />}
+      {pick === 'defect' ? <PilihDefect list={semuaDefect} nilai={f.defect} sering={sering} onUbah={defect => set({ defect })} onTutup={() => setPick(null)} />
+        : pick && <Pilih judul={judul[pick]} list={pilihan[pick]} aktif={v => dipilih(pick, v)} onPilih={v => { change(pick, v); setPick(null); }} onTutup={() => setPick(null)} />}
     </form>
   );
 }
 
-function Pilih({ judul, list, aktif, banyak, onPilih, onTutup }: { judul: string; list: string[]; aktif: (v: string) => boolean; banyak: boolean; onPilih: (v: string) => void; onTutup: () => void }) {
+function Pilih({ judul, list, aktif, onPilih, onTutup }: { judul: string; list: string[]; aktif: (v: string) => boolean; onPilih: (v: string) => void; onTutup: () => void }) {
   const ref = useRef<HTMLDialogElement>(null);
   const [q, setQ] = useState('');
   useEffect(() => { if (ref.current && !ref.current.open) ref.current.showModal(); }, []);
   const cocok = list.filter(v => v.toLowerCase().includes(q.toLowerCase()));
   return (
     <dialog ref={ref} className="pilih" aria-label={judul} onClose={onTutup}>
-      <header><b>{judul}</b><button type="button" className="tutup" onClick={onTutup}>{banyak ? 'Selesai' : 'Tutup'}</button></header>
+      <header><b>{judul}</b><button type="button" className="tutup" onClick={onTutup}>Tutup</button></header>
       {list.length > 8 && <input type="search" aria-label="Cari" placeholder={`Cari dari ${list.length}`} value={q} onChange={e => setQ(e.target.value)} onKeyDown={e => e.key === 'Enter' && e.preventDefault()} />}
       <div className="isi">
         {cocok.slice(0, 60).map(v => <button type="button" key={v} aria-pressed={aktif(v)} className={aktif(v) ? 'on' : ''} onClick={() => onPilih(v)}>{v}</button>)}
