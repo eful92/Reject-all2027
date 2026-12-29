@@ -116,10 +116,10 @@ async function push(me: string) {
 }
 
 /** PIN dibuat server 10 orang per permintaan. */
-export async function buatSemuaPin() {
+export async function buatSemuaPin(lama = false) {
   const semua: { nama: string; plant: string; peran: string; pin: string }[] = [];
   for (let i = 0; i < 30; i++) {
-    const r: { user: typeof semua; sisa?: number } = await (await api('/pin/massal', { method: 'POST' })).json().catch(e => { if (semua.length) return { user: [] }; throw e; });
+    const r: { user: typeof semua; sisa?: number } = await (await api(`/pin/massal${lama ? '?lama=1' : ''}`, { method: 'POST' })).json().catch(e => { if (semua.length) return { user: [] }; throw e; });
     semua.push(...r.user);
     if (!r.sisa || !r.user.length) break;
   }

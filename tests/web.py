@@ -98,7 +98,7 @@ with sync_playwright() as p:
             if pg.locator('.pilihan1').count():
                 pg.locator('.pilihan1 button', has_text='Lemah Abang' if nama.endswith(('LA', 'Lemah Abang')) else 'Cibitung').click()
             pg.locator('.orang button', has_text=nama).click()
-            for angka in sandi or '480213':
+            for angka in sandi or '482':
                 pg.locator('.tombolpin').get_by_role('button', name=angka, exact=True).click()
         expect(pg.locator('nav button', has_text='Akun')).to_be_visible()
 
@@ -125,10 +125,9 @@ with sync_playwright() as p:
         expect(pg.locator('#mf')).to_contain_text('belum ada sandi): Nama PIC Cbt')
         for nama in ('Nama PIC Cbt', 'SPV Cibitung'):
             pg.select_option('select[aria-label=User]', nama)
-            pg.fill('input[aria-label="PIN baru"]', '111111')
-            pg.get_by_role('button', name='Simpan PIN').click()
-            expect(pg.locator('#pesansandi')).to_contain_text('terlalu mudah')
-            pg.fill('input[aria-label="PIN baru"]', '480213')
+            pg.fill('input[aria-label="PIN baru"]', '11')
+            expect(pg.get_by_role('button', name='Simpan PIN')).to_be_disabled()
+            pg.fill('input[aria-label="PIN baru"]', '482')
             pg.get_by_role('button', name='Simpan PIN').click()
             expect(pg.locator('#pesansandi')).to_contain_text('PIN disimpan untuk ' + nama)
         # sisanya dibuatkan sekaligus, tampil sekali
@@ -338,20 +337,20 @@ with sync_playwright() as p:
         masuk(p2, 'SPV Cibitung')
         tab(p2, 'Akun')
         p2.click('#sandi')
-        p2.fill('input[name=lama]', '480213')
-        p2.fill('input[name=baru]', '902417')
+        p2.fill('input[name=lama]', '482')
+        p2.fill('input[name=baru]', '907')
         p2.get_by_role('button', name='Simpan PIN baru').click()
         expect(p2.locator('#toast')).to_contain_text('PIN diganti')
         c3, p3 = buka()
         p3.locator('.pilihan1 button', has_text='Cibitung').click()
         p3.locator('.orang button', has_text='SPV Cibitung').click()
-        p3.keyboard.type('480213')  # PIN lama ditolak, isian dikosongkan, papan ketik juga bisa
+        p3.keyboard.type('482')  # PIN lama ditolak, isian dikosongkan, papan ketik juga bisa
         expect(p3.locator('.pin .err')).to_contain_text('PIN salah')
         expect(p3.locator('.titik .isi')).to_have_count(0)
         p3.keyboard.type('90')
         for _ in range(2):
             p3.keyboard.press('Backspace')
-        p3.keyboard.type('902417')  # ketikan cepat tidak boleh terlewat
+        p3.keyboard.type('907')  # ketikan cepat tidak boleh terlewat
         expect(p3.locator('nav button', has_text='Akun')).to_be_visible()
 
         # server gangguan (500) lalu normal: tersimpan di HP, terkirim otomatis tanpa ditekan

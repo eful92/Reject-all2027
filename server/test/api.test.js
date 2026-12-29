@@ -510,7 +510,7 @@ test('PIN: daftar nama, PIN massal, aturan, dan batas percobaan', async t => {
   assert.equal((await call(null, 'POST', '/pin/massal')).status, 401);
   const pin = (await call(admin, 'POST', '/pin/massal')).body.user;
   assert.deepEqual(pin.map(u => u.nama), ['Budi', 'Spv', 'Qa']);
-  assert.ok(pin.every(u => /^\d{6}$/.test(u.pin)));
+  assert.ok(pin.every(u => /^\d{3}$/.test(u.pin)));
   assert.equal((await call(admin, 'POST', '/pin/massal')).body.user.length, 0);
   d = (await call(null, 'GET', '/pengguna')).body;
   assert.ok(d.user.every(u => u.siap && !('hash' in u)));
@@ -519,12 +519,19 @@ test('PIN: daftar nama, PIN massal, aturan, dan batas percobaan', async t => {
   assert.equal((await call(budi.body.token, 'POST', '/pin/massal')).status, 403);
   // aturan PIN
   const ganti = (nama, password) => call(admin, 'POST', '/password', { nama, password });
-  for (const [nama, p, st] of [['Budi', '12345', 400], ['Budi', '111111', 400], ['Budi', '123456', 400], ['Budi', '480213', 200], ['Bos', '480213', 400], ['Bos', 'sandi-bos-1', 200]]) assert.equal((await ganti(nama, p)).status, st, nama + p);
+  for (const [nama, p, st] of [['Budi', '12', 400], ['Budi', '1234', 400], ['Budi', '111', 200], ['Budi', '482', 200], ['Bos', '482', 400], ['Bos', 'sandi-bos-1', 200]]) assert.equal((await ganti(nama, p)).status, st, nama + p);
   assert.equal((await call(budi.body.token, 'GET', '/records')).status, 401); // PIN diganti Admin: sesi lama putus
+  // PIN lama 6 angka tetap bisa masuk, dan bisa diganti sekaligus jadi 3 angka
+  const { randomBytes, scryptSync } = await import('node:crypto'), garam = randomBytes(16);
+  await app.pool.query("UPDATE passwords SET hash=$1 WHERE nama='Qa'", [garam.toString('hex') + ':' + scryptSync('480213', garam, 32).toString('hex')]);
+  const digit = async n => (await call(null, 'GET', '/pengguna')).body.user.find(u => u.nama === n).digit;
+  assert.deepEqual([(await masuk('Qa', '480213')).status, await digit('Qa'), await digit('Budi'), (await call(admin, 'GET', '/akun')).body.pinLama], [200, 6, 3, ['Qa']]);
+  const diganti = (await call(admin, 'POST', '/pin/massal?lama=1')).body.user;
+  assert.deepEqual([diganti.map(u => u.nama), await digit('Qa'), (await masuk('Qa', '480213')).status, (await masuk('Qa', diganti[0].pin)).status], [['Qa'], 3, 401, 200]);
   // serentak pun hanya 10 yang sempat diperiksa
-  const banyak = await Promise.all(Array.from({ length: 30 }, () => masuk('Budi', '000001')));
+  const banyak = await Promise.all(Array.from({ length: 30 }, () => masuk('Budi', '001')));
   assert.equal(banyak.filter(x => x.status === 401).length, 10);
-  assert.equal((await masuk('Budi', '480213')).status, 429);
+  assert.equal((await masuk('Budi', '482')).status, 429);
 
   // jenis buatan Admin: masuk kelompoknya, satuannya tersimpan
   const v = (await call(admin, 'GET', '/master')).body;

@@ -122,7 +122,7 @@ export default function App() {
               {i === 2 && <Setting master={master} user={user} onSaved={changed}
                 setPassword={session ? (nama, password) => api('/password', { method: 'POST', body: JSON.stringify({ nama, password }) }) : undefined}
                 buatPin={session ? buatSemuaPin : undefined}
-                akunAda={session ? async () => (await (await api('/akun')).json()).nama : undefined} />}
+                akunAda={session ? async () => (await api('/akun')).json() : undefined} />}
               {i === 3 && <Dashboard key={user.nama} records={records} user={user} plant={user.peran === 'SPV' ? user.plant : user.peran === 'SPV QA' ? '@qa' : user.peran === 'Manager' ? '@manager' : ''} aktif={aktif === 3} />}
             </Suspense>
           </div>
@@ -160,7 +160,7 @@ export default function App() {
 function GantiSandi({ pin, onDone }: { pin: boolean; onDone: () => void }) {
   const [err, setErr] = useState('');
   const nama = pin ? 'PIN' : 'Kata sandi';
-  const isian = pin ? { inputMode: 'numeric' as const, pattern: '\\d{6}', maxLength: 6, title: '6 angka' } : {};
+  const isian = pin ? { inputMode: 'numeric' as const, maxLength: 6 } : {};
   return (
     <form className="card" onSubmit={async e => {
       e.preventDefault();
@@ -168,9 +168,9 @@ function GantiSandi({ pin, onDone }: { pin: boolean; onDone: () => void }) {
       try { await api('/password/saya', { method: 'POST', body: JSON.stringify({ lama: f.get('lama'), baru: f.get('baru') }) }); onDone(); }
       catch (x) { setErr((x as Error).message); }
     }}>
-      <div className="ch"><b>Ganti {pin ? 'PIN' : 'kata sandi'}</b><small>{pin ? '6 angka, jangan yang mudah ditebak.' : 'Minimal 8 karakter.'} Perangkat lain akan diminta masuk lagi.</small></div>
+      <div className="ch"><b>Ganti {pin ? 'PIN' : 'kata sandi'}</b><small>{pin ? 'Cukup 3 angka.' : 'Minimal 8 karakter.'} Perangkat lain akan diminta masuk lagi.</small></div>
       <label>{nama} lama<input name="lama" type="password" autoComplete="current-password" required {...isian} /></label>
-      <label>{nama} baru<input name="baru" type="password" autoComplete="new-password" minLength={pin ? 6 : 8} required {...isian} /></label>
+      <label>{nama} baru<input name="baru" type="password" autoComplete="new-password" minLength={pin ? 3 : 8} required {...isian} {...(pin && { pattern: '\\d{3}', maxLength: 3, title: '3 angka' })} /></label>
       {err && <p className="err" role="alert">{err}</p>}
       <button className="go">Simpan {pin ? 'PIN' : 'sandi'} baru</button>
     </form>

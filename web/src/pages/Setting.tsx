@@ -176,8 +176,8 @@ function Keping({ rows, apa, grup, onTambah, onHapus }: { rows: { id: number; v:
 type Props = {
   master: Master; user: User; onSaved: () => void;
   setPassword?: (nama: string, password: string) => Promise<unknown>;
-  buatPin?: () => Promise<{ nama: string; plant: string; peran: string; pin: string }[]>;
-  akunAda?: () => Promise<string[]>; // nama yang sudah punya kata sandi di server
+  buatPin?: (lama?: boolean) => Promise<{ nama: string; plant: string; peran: string; pin: string }[]>;
+  akunAda?: () => Promise<{ nama: string[]; pinLama?: string[] }>; // yang sudah punya sandi di server, dan yang PIN-nya masih 6 angka
 };
 export default function Setting({ master, user, onSaved, setPassword, buatPin, akunAda }: Props) {
   const [m, setM] = useState(master);
@@ -200,7 +200,8 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
     if (dirty) setBentrok(true); else if (master !== m) muat(master);
   }, [master]); // eslint-disable-line react-hooks/exhaustive-deps
   const [ada, setAda] = useState<string[]>();
-  const cekAkun = () => { akunAda?.().then(setAda, () => setAda(undefined)); };
+  const [pinLama, setPinLama] = useState<string[]>([]);
+  const cekAkun = () => { akunAda?.().then(x => { setAda(x.nama); setPinLama(x.pinLama || []); }, () => setAda(undefined)); };
   useEffect(() => { cekAkun(); }, [tab, master]); // eslint-disable-line react-hooks/exhaustive-deps
   const tanpaSandi = ada ? users(master).filter(u => !ada.includes(u.nama)).map(u => u.nama) : [];
   const kurang = cekSiap(m, tanpaSandi).sort((a, b) => +!!a.opsional - +!!b.opsional);
@@ -311,7 +312,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
           <details className="card peran"><summary>Arti tiap peran</summary><dl>{PERAN.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></details>
           <Tabel key={`users-${versi}`} judul="Daftar orang" berkas="user" tambah="+ Tambah orang" info="Bagian = jenis item yang dipegang PIC dan SPV. Tidak dipilih berarti semua." cols={[{ t: 'Nama', w: 'minmax(0,1.2fr)', kunci: true }, { t: 'Peran', o: ROLES, w: '140px' }, { t: 'Plant', o: plantList(m) }, { t: 'Bagian', pilih: v => bagianPlant(m, v[2]), aktif: v => v[1] === 'PIC' || v[1] === 'SPV' }]} value={m.users || ''} onChange={v => touch({ ...m, users: v })} />
           {setPassword && buatPin && dirty && <p className="darisheet" role="note">Simpan perubahan dulu, baru buat PIN untuk orang yang baru ditambahkan.</p>}
-          {setPassword && buatPin && <SandiUser master={master} tanpaSandi={tanpaSandi} setPassword={setPassword} buatPin={buatPin} onSelesai={cekAkun} />}
+          {setPassword && buatPin && <SandiUser pinLama={pinLama} master={master} tanpaSandi={tanpaSandi} setPassword={setPassword} buatPin={buatPin} onSelesai={cekAkun} />}
         </>}
         {tab === 7 && <MasterExcel awal={berkas} master={m} onTerapkan={async next => { aturJenis(next); await simpan(next); setVersi(v => v + 1); }} />}
         {tab === 8 && (user.peran === 'Teknisi' ? <Teknis onMaster={onSaved} /> : <div className="card teknis"><div className="ch"><b>{m.sheet?.length ? 'Tersambung' : 'Belum tersambung'}</b><small>{m.sheet?.length ? `Tab yang dibaca: ${m.sheet.join(', ')}.` : 'Tanpa Google Sheet aplikasi tetap berjalan penuh.'}</small></div>

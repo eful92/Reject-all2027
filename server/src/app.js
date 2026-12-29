@@ -20,7 +20,7 @@ const JEDA_MASTER = 5 * 60_000;
 const TTL = 60 * 60 * 24 * 30;
 /** Peran yang masuk dengan memilih nama lalu PIN. Peran dengan akses lebih luas memakai kata sandi. */
 const PERAN_PIN = ['PIC', 'SPV', 'SPV QA'];
-const PIN_LEMAH = /^(\d)\1{5}$|^(012345|123456|234567|345678|456789|567890|654321|543210|987654|876543|765432|121212|112233|123123)$/;
+const PIN = /^\d{3}$/; // sengaja pendek supaya mudah diingat; penebak ditahan oleh batasi()
 const FIELDS = ['tgl', 'asal', 'plant', 'pic', 'jenis', 'scan', 'boxid', 'artikel', 'item', 'defect', 'kategori', 'qty', 'harga', 'total', 'tonase', 'rak', 'tumpak', 'warna', 'asalplant', 'nosj', 'tglkirim', 'tglsampai', 'uom'];
 const STATUS = ['Menunggu SPV', 'Menunggu Admin', 'Tervalidasi', 'Ditolak', 'Dihapus'];
 
@@ -208,10 +208,9 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   }
   async function simpanSandi(u, password) {
     const isi = String(password || '');
-    const pin = PERAN_PIN.includes(u.peran) && /^\d{6}$/.test(isi);
-    need(pin || isi.length >= 8, 400, PERAN_PIN.includes(u.peran) ? 'PIN harus 6 angka' : 'Kata sandi minimal 8 karakter');
-    need(!pin || !PIN_LEMAH.test(isi), 400, 'PIN terlalu mudah ditebak. Pakai angka lain.');
-    await pool.query('INSERT INTO passwords (nama, hash, pin) VALUES ($1,$2,$3) ON CONFLICT (nama) DO UPDATE SET hash=$2, pin=$3', [u.nama, await hash(isi), pin]);
+    const pin = PERAN_PIN.includes(u.peran) && PIN.test(isi);
+    need(pin || isi.length >= 8, 400, PERAN_PIN.includes(u.peran) ? 'PIN harus 3 angka' : 'Kata sandi minimal 8 karakter');
+    await pool.query('INSERT INTO passwords (nama, hash, pin) VALUES ($1,$2,$3) ON CONFLICT (nama) DO UPDATE SET hash=$2, pin=$3', [u.nama, (await hash(isi)) + (pin ? ':3' : ''), pin]); // ":3" = jumlah angka; PIN lama 6 angka tidak punya tanda
   }
   /** Semua user di master, terurai. */
   const daftarUser = async () => String((await ringkas()).users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant, bagian = '']) => ({ nama, peran, plant, bagian: ['PIC', 'SPV'].includes(peran) ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] }));
@@ -267,10 +266,10 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
     // layar masuk: plant dan nama saja, hanya peran yang memakai PIN
     ['GET', /^\/pengguna$/, async () => {
-      const ada = new Map((await pool.query('SELECT nama, pin FROM passwords')).rows.map(r => [r.nama, r.pin]));
+      const ada = new Map((await pool.query("SELECT nama, pin, hash LIKE '%:3' AS pendek FROM passwords")).rows.map(r => [r.nama, r]));
       return {
         plant: (await ringkas()).plant.sort((a, b) => a.localeCompare(b, 'id')), // jsonb tidak menyimpan urutan
-        user: (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && u.nama !== adminUser && u.nama !== TEKNISI).map(u => ({ ...u, siap: ada.has(u.nama), pin: !!ada.get(u.nama) })),
+        user: (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && u.nama !== adminUser && u.nama !== TEKNISI).map(u => ({ ...u, siap: ada.has(u.nama), pin: !!ada.get(u.nama)?.pin, digit: ada.get(u.nama)?.pendek ? 3 : 6 })),
       };
     }],
     // Server tanpa ADMIN_PASSWORD (Supabase Edge): pemilik membuat sandi Admin lewat tautan sekali pakai.
@@ -315,16 +314,15 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       await cabut(nama, admin.token);
       return {};
     }],
-    // PIN acak untuk semua yang belum punya. Hanya tampil sekali: yang tersimpan hash-nya.
-    ['POST', /^\/pin\/massal$/, async req => {
+    // PIN acak untuk semua yang belum punya; ?lama=1 juga mengganti PIN lama yang 6 angka. Hanya tampil sekali: yang tersimpan hash-nya.
+    ['POST', /^\/pin\/massal$/, async (req, _, url) => {
       need(kelola(await auth(req)), 403, 'Khusus Admin');
-      const ada = new Set((await pool.query('SELECT nama FROM passwords')).rows.map(r => r.nama));
+      const ada = new Set((await pool.query(`SELECT nama FROM passwords ${url.searchParams.get('lama') ? "WHERE NOT pin OR hash LIKE '%:3'" : ''}`)).rows.map(r => r.nama));
       const belum = (await daftarUser()).filter(u => PERAN_PIN.includes(u.peran) && !ada.has(u.nama));
       const baru = belum.slice(0, 10); // bertahap: menghitung hash berat, waktu CPU per permintaan terbatas
       const user = [];
       for (const u of baru) {
-        let pin;
-        do pin = String(randomInt(0, 1e6)).padStart(6, '0'); while (PIN_LEMAH.test(pin));
+        const pin = String(randomInt(0, 1000)).padStart(3, '0');
         await simpanSandi(u, pin);
         user.push({ ...u, pin });
       }
@@ -344,7 +342,8 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
     }],
     ['GET', /^\/akun$/, async req => {
       need(kelola(await auth(req)), 403, 'Khusus Admin');
-      return { nama: (await pool.query('SELECT nama FROM passwords')).rows.map(r => r.nama) };
+      const x = (await pool.query("SELECT nama, pin AND hash NOT LIKE '%:3' AS lama FROM passwords")).rows;
+      return { nama: x.map(r => r.nama), pinLama: x.filter(r => r.lama).map(r => r.nama) };
     }],
     ['GET', /^\/master$/, async (req, _, url) => {
       await auth(req);

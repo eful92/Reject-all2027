@@ -2,7 +2,7 @@ import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { useQuery } from '@tanstack/react-query';
 import { api, belumTerkirim, login } from '../sync';
 
-type Orang = { bagian?: string[]; nama: string; plant: string; peran: string; siap: boolean; pin: boolean };
+type Orang = { bagian?: string[]; nama: string; plant: string; peran: string; siap: boolean; pin: boolean; digit?: number };
 type Daftar = { plant: string[]; user: Orang[] };
 const ingat = (k: string) => { try { return localStorage.getItem(k) || ''; } catch { return ''; } };
 const simpan = (k: string, v: string) => { try { localStorage.setItem(k, v); } catch { /* tidak diingat */ } };
@@ -74,6 +74,7 @@ function Pin({ orang, onKembali, onDone }: { orang: Orang; onKembali: () => void
   const [pin, setPin] = useState('');
   const [err, setErr] = useState('');
   const [busy, setBusy] = useState(false);
+  const digit = orang.digit || 6; // PIN lama masih 6 angka sampai diganti
   const jalan = useRef(false);
   const angka = useRef(''); // ketukan cepat tidak boleh menunggu render
   const isi = (v: string) => { angka.current = v; setPin(v); };
@@ -87,9 +88,9 @@ function Pin({ orang, onKembali, onDone }: { orang: Orang; onKembali: () => void
   const tekan = (k: string) => {
     if (jalan.current) return;
     setErr('');
-    const v = k === '←' ? angka.current.slice(0, -1) : (angka.current + k).slice(0, 6);
+    const v = k === '←' ? angka.current.slice(0, -1) : (angka.current + k).slice(0, digit);
     isi(v);
-    if (v.length === 6 && k !== '←') kirim(v);
+    if (v.length === digit && k !== '←') kirim(v);
   };
   // papan ketik komputer juga bisa dipakai
   useEffect(() => {
@@ -103,8 +104,8 @@ function Pin({ orang, onKembali, onDone }: { orang: Orang; onKembali: () => void
       <button type="button" className="kembali" onClick={onKembali}>‹ Ganti nama</button>
       <div className="siapa"><i aria-hidden="true">{inisial(orang.nama)}</i><b>{orang.nama}</b><small>{orang.peran}, {orang.plant}{orang.bagian?.length ? `, ${orang.bagian.join(' dan ')}` : ''}</small></div>
       {orang.pin ? <>
-        <p className="tanya">Masukkan PIN 6 angka</p>
-        <div className={'titik' + (err ? ' salah' : '')} role="status" aria-label={`${pin.length} dari 6 angka terisi`}>{Array.from({ length: 6 }, (_, i) => <span key={i} className={i < pin.length ? 'isi' : ''} />)}</div>
+        <p className="tanya">Masukkan PIN {digit} angka</p>
+        <div className={'titik' + (err ? ' salah' : '')} role="status" aria-label={`${pin.length} dari ${digit} angka terisi`}>{Array.from({ length: digit }, (_, i) => <span key={i} className={i < pin.length ? 'isi' : ''} />)}</div>
         <p className="err" role="alert">{busy ? '' : err}</p>
         <div className="tombolpin">
           {['1', '2', '3', '4', '5', '6', '7', '8', '9', '', '0', '←'].map((k, i) => (k ? <button type="button" key={k} disabled={busy} aria-label={k === '←' ? 'Hapus satu angka' : k} onClick={e => { e.currentTarget.blur(); tekan(k); }}>{k === '←' ? '⌫' : k}</button> : <span key={i} />))}
