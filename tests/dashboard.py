@@ -84,7 +84,7 @@ with sync_playwright() as p:
     pg.locator('.lok__bulan').click()
     # qty, tonase, dan rupiah tampil bersama tanpa tombol pilih
     expect(pg.locator('.lok .seg')).to_have_count(0)
-    for bagian in ('.area[aria-pressed=true]', '.lok__angka'):
+    for bagian in ('#lokasi', '.lok__angka'):
         isi = pg.locator(bagian).first.inner_text()
         assert 'ton' in isi.lower() and 'Rp' in isi, (bagian, isi)
     assert pg.locator('.lok__bln button').last.locator('.pita').count() == 3
@@ -93,6 +93,10 @@ with sync_playwright() as p:
     expect(pg.locator('.lok__tiga table')).to_have_count(3)
     assert '*Catatan*' in ev('teksRingkasan()') and 'Bulan tertinggi' in ev('teksRingkasan()')
     assert 'Nilai' not in pg.locator('body').inner_text()
+    # cetak: angka kartu pertama harus terbaca, bukan putih di atas putih
+    pg.emulate_media(media='print')
+    assert pg.locator('#tigaQty').evaluate('e => getComputedStyle(e).color') != 'rgb(255, 255, 255)'
+    pg.emulate_media(media='screen')
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
     hp.on('pageerror', lambda e: errs.append(str(e)))

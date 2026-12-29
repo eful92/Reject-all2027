@@ -716,7 +716,7 @@ with sync_playwright() as p:
             semua = angka(d8.locator('#tigaQty').inner_text())
             peta = [angka(t) for t in d8.locator('.area strong').all_inner_texts()]
             assert sum(peta) + angka(d8.locator('.area__info').inner_text().split('tanpa')[0]) == semua, (peta, semua)
-            d8.locator('.area', has_text='A').first.click()
+            d8.locator('.area', has_text='Area A').first.click()
             expect(d8.locator('.area[aria-pressed=true]')).to_have_count(1)
             d8.locator('.lok__saring').click()
             expect(d8.locator('.lok__saring')).to_have_text('Hapus saringan Area A')
