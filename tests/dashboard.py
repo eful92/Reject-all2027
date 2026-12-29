@@ -67,7 +67,7 @@ with sync_playwright() as p:
     # area = huruf depan rak
     for rak, area in (('A1-B1', 'A'), ('b2', 'B'), ('CONTOH Rak CBT A-01', 'A'), ('Rak C-03', 'C'), ('LA D1', 'D'), ('LA-01', 'L'), ('12-3', ''), ('', '')):
         assert ev('r=>areaRak(r)', rak) == area, rak
-    for judul in ('Reject per Lokasi', 'Rak di area ini', 'Temuan terbaru', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
+    for judul in ('Reject per Lokasi', 'Rak di area ini: qty, tonase, rupiah', 'Temuan terbaru', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
                   'Pareto Plant Pengirim', 'Antar Site: Pareto Jenis Defect', 'Rute Kirim', 'pengirim tertinggi'):
         expect(pg.locator('#content')).to_contain_text(judul)
     assert ev("pengirimAntar(barisAntar(terpilih()),r=>r.qty).reduce((n,x)=>n+x.v,0)") == ev("total(terpilih().filter(r=>r.asal==='Antar Site'),r=>r.qty)") > 0
@@ -85,9 +85,13 @@ with sync_playwright() as p:
     pg.locator('.lok__bln button').last.click()
     assert sum(n('.area strong')) == ev("(()=>{const b=deretBulan(terpilih(),1)[0].i;return total(terpilih().filter(r=>r.area&&blnRow(r)===b),r=>r.qty)})()")
     pg.locator('.lok__bulan').click()
-    pg.locator('.lok__alat button', has_text='Nilai').click()
-    expect(pg.locator('.area strong').first).to_contain_text('Rp')
-    pg.locator('.lok__alat button', has_text='Qty').click()
+    # qty, tonase, dan rupiah tampil bersama tanpa tombol pilih
+    expect(pg.locator('.lok .seg')).to_have_count(0)
+    for bagian in ('.area[aria-pressed=true]', '.lok__angka', '.lok__baris >> nth=0', '.lok__baru'):
+        isi = pg.locator(bagian).first.inner_text()
+        assert 'ton' in isi.lower() and 'Rp' in isi, (bagian, isi)
+    assert pg.locator('.lok__bln button').last.locator('.pita').count() == 3
+    assert 'Nilai' not in pg.locator('body').inner_text()
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
     hp.on('pageerror', lambda e: errs.append(str(e)))
