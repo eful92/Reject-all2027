@@ -837,8 +837,14 @@ with sync_playwright() as p:
                 tab(p8, 'Dashboard')
                 expect(p8.frame_locator('#dash').locator('#content')).to_contain_text('Reject per Lokasi')
                 if peran == 'SPV QA':
-                    for judul in ('Tren Kerusakan per Defect', 'Pareto Defect Produksi', 'Tren per Plant', 'Tren per Area'):
+                    for judul in ('Tren Kerusakan per Defect', 'Pareto Defect Produksi', 'Tren per Area'):
                         expect(p8.frame_locator('#dash').locator('#content')).to_contain_text(judul)
+                if peran.startswith('SPV'):  # data dan dashboard hanya plant sendiri
+                    f = next(x for x in p8.frames if x != p8.main_frame)
+                    assert f.evaluate('daftarPlant()') == ['Plant Cibitung'], (peran, f.evaluate('daftarPlant()'))
+                    expect(p8.locator('header')).to_contain_text('Plant Cibitung')
+                else:
+                    assert next(x for x in p8.frames if x != p8.main_frame).evaluate('daftarPlant().length') > 1
                 if peran == 'Manager':
                     expect(p8.frame_locator('#dash').locator('.antar')).to_contain_text('Pareto Plant Pengirim')
             masuk(p8, 'Admin')

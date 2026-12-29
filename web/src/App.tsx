@@ -64,13 +64,13 @@ export default function App() {
     setTab(i);
     requestAnimationFrame(() => scrollTo(0, i === aktif ? 0 : posisi.current[i] || 0));
   };
-  const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant && dalamBagian(user, r) : user.peran === 'SPV QA' ? r.asal === 'Produksi' : true));
+  const terlihat = records.filter(r => r.status !== 'Dihapus' && (user.peran === 'PIC' ? r.oleh === user.nama : user.peran === 'SPV' ? r.plant === user.plant && dalamBagian(user, r) : user.peran === 'SPV QA' ? r.plant === user.plant && r.asal === 'Produksi' : true));
   const changed = () => { qc.invalidateQueries({ predicate: q => q.queryKey[0] !== 'sync' }); if (ONLINE_MODE) status.refetch(); };
   const pending = antrean?.length ?? 0;
   const ditolak = antrean?.find(o => o.error)?.error;
   // HP: Input menjadi tombol utama di tengah dock
   const urutan = hp && boleh.includes(0) ? [1, 0] : [0, 1, 2, 3].filter(i => boleh.includes(i));
-  const konteks = user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : `${user.peran}, semua plant${user.peran === 'SPV QA' ? ', asal Produksi' : ''}`;
+  const konteks = user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : user.peran === 'SPV QA' ? `${user.peran}, ${user.plant}, asal Produksi` : `${user.peran}, semua plant`;
   const kontrolAkun = session ? (
     <>
       <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => { setGantiSandi(!gantiSandi); setAkun(false); if (hp) scrollTo(0, 0); }}>{session.pin ? 'Ganti PIN' : hp ? 'Ganti kata sandi' : 'Sandi'}</button>

@@ -215,10 +215,11 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
   }
   /** Semua user di master, terurai. */
   const daftarUser = async () => String((await ringkas()).users || '').split('\n').map(l => l.split('|').map(x => x.trim())).filter(u => u[0]).map(([nama, peran, plant, bagian = '']) => ({ nama, peran, plant, bagian: ['PIC', 'SPV'].includes(peran) ? bagian.split(',').map(x => x.trim()).filter(Boolean) : [] }));
-  const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' ? ['plant', u.plant] : u.peran === 'SPV QA' ? ['asal', 'Produksi'] : null);
+  const scope = u => (u.peran === 'PIC' ? ['oleh', u.nama] : u.peran === 'SPV' || u.peran === 'SPV QA' ? ['plant', u.plant] : null); // SPV QA: plant-nya, asal Produksi saja
+  const soalQA = u => u.peran === 'SPV QA';
   // asal ada di dalam data (JSON), oleh dan plant adalah kolom tabel
   const bagianSpv = u => (u.peran === 'SPV' && u.bagian?.length ? u.bagian : null);
-  const visible = (u, r) => (!scope(u) || (scope(u)[0] === 'asal' ? r.data.asal : r[scope(u)[0]]) === scope(u)[1])
+  const visible = (u, r) => (!scope(u) || r[scope(u)[0]] === scope(u)[1]) && (!soalQA(u) || r.data.asal === 'Produksi')
     && (!bagianSpv(u) || bagianSpv(u).includes(kelompok(r.data.jenis, r.data.item, u.sendiri)));
 
   /** PIC boleh memperbaiki temuannya sendiri selama 24 jam sejak diterima server. */
@@ -379,12 +380,12 @@ export async function createApp({ databaseUrl, redisUrl, adminUser = 'Admin', ad
       if (since >= rev) return { rows: [], rev, more: false };
       const s = scope(u);
       const b = bagianSpv(u);
-      const key = `records:${s ? s.join('=') : 'all'}:${b ? b.join(',') + JSON.stringify(u.sendiri) : ''}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
+      const key = `records:${s ? s.join('=') : 'all'}${soalQA(u) ? ':qa' : ''}:${b ? b.join(',') + JSON.stringify(u.sendiri) : ''}:${since}:${rev}`; // rev di kunci: cache tidak pernah basi
       const cached = await redis.get(key);
       if (cached) return JSON.parse(cached);
       const q = await pool.query(
         `SELECT r.uid, r.oleh, r.status, r.rev, r.data, (p.uid IS NOT NULL) AS foto FROM records r LEFT JOIN photos p USING (uid)
-         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND ${s[0] === 'asal' ? "r.data->>'asal'" : 'r.' + s[0]} = $3` : ''} ${b ? `AND (${kelompokSql("r.data->>'jenis'", "r.data->>'item'", u.sendiri)}) = ANY($4)` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
+         WHERE r.rev > $1 AND r.rev <= $2 ${s ? `AND r.${s[0]} = $3` : ''} ${soalQA(u) ? "AND r.data->>'asal' = 'Produksi'" : ''} ${b ? `AND (${kelompokSql("r.data->>'jenis'", "r.data->>'item'", u.sendiri)}) = ANY($4)` : ''} ORDER BY r.rev LIMIT ${PAGE}`,
         [since, rev, ...(s ? [s[1]] : []), ...(b ? [b] : [])]);
       const more = q.rows.length === PAGE;
       const out = { rows: q.rows.map(r => ({ ...r.data, uid: r.uid, oleh: r.oleh, status: r.status, hasFoto: r.foto })), rev: more ? +q.rows.at(-1).rev : rev, more };

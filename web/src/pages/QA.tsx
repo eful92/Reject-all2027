@@ -32,9 +32,9 @@ export default function QA({ records }: { records: LocalRec[] }) {
       <p id="sum" hidden={!records.length}>{list.length} reject asal Produksi</p>
       <div className="saring" hidden={!records.length}>
         <input type="search" aria-label="Cari" placeholder="Cari defect, tumpak, coretan, item" value={cari} onChange={e => { setCari(e.target.value); setHal(0); }} />
-        <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}>
+        {semuaPlant.length > 1 && <select aria-label="Saring plant" value={plant} onChange={e => { setPlant(e.target.value); setHal(0); }}>
           <option value="">Semua plant</option>{semuaPlant.map(n => <option key={n}>{n}</option>)}
-        </select>
+        </select>}
       </div>
       {!list.length ? <div className="empty">{records.length ? 'Tidak ada yang cocok.' : 'Belum ada reject asal Produksi.'}</div> : (
         <div className="lembar"><div className="tbl"><table className="qatabel">

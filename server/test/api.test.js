@@ -80,16 +80,19 @@ test('API: hak akses, alur validasi, sinkron, foto', async t => {
   assert.equal((await call(admin, 'PUT', ubah, { qty: '1' })).status, 409);
   assert.equal((await call(budi, 'GET', `/records?since=${got.rev}`)).body.rows[0].status, 'Dihapus');
 
-  // SPV QA hanya melihat asal Produksi dan tidak bisa menghapus
+  // SPV QA hanya melihat asal Produksi di plant-nya dan tidak bisa menghapus
   const m2 = (await call(admin, 'GET', '/master')).body;
   const putRes = await call(admin, 'PUT', '/master', { version: m2.version, master: { ...m2.master, users: m2.master.users + '\nQa|SPV QA|Plant Cibitung' } });
   assert.equal(putRes.status, 200);
   assert.equal((await call(admin, 'POST', '/password', { nama: 'Qa', password: 'sandi-Qa-123' })).status, 200);
   const qa = await login('Qa', 'sandi-Qa-123');
+  for (const [t, p] of [[budi, 'cbt'], [sari, 'la']]) assert.equal((await call(t, 'POST', '/records', { uid: `uji-qa-${p}-1`, tgl: '2026-12-01', asal: 'Produksi', jenis: 'Pipa Standart', item: 'X', defect: 'Basah', kategori: 'Produksi', qty: '1' })).status, 200);
   const semua = (await call(admin, 'GET', '/records')).body.rows;
   const lihat = (await call(qa, 'GET', '/records')).body.rows;
-  assert.equal(lihat.length, semua.filter(r => r.asal === 'Produksi').length);
-  assert.ok(lihat.every(r => r.asal === 'Produksi'));
+  assert.equal(lihat.length, semua.filter(r => r.asal === 'Produksi' && r.plant === 'Plant Cibitung').length);
+  const luar = semua.find(r => r.asal === 'Produksi' && r.plant !== 'Plant Cibitung');
+  assert.ok(luar && lihat.length, 'contoh harus ada di kedua plant');
+  assert.ok(lihat.every(r => r.asal === 'Produksi' && r.plant === 'Plant Cibitung'));
   if (semua.length) assert.equal((await call(qa, 'POST', `/records/${semua[0].uid}/status`, { status: 'Dihapus' })).status, 403);
 
   // ganti sandi mencabut sesi lama user itu saja

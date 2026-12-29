@@ -144,7 +144,7 @@ async function pull() {
   const s = await getKv<Session>('session');
   const u = users(await getMaster()).find(x => x.nama === s?.nama);
   if (u) {
-    const scope = [u.peran, u.plant, ...(u.bagian || [])].join('|');
+    const scope = [u.peran === 'SPV QA' ? 'SPV QA plant' : u.peran, u.plant, ...(u.bagian || [])].join('|');
     const lama = await getKv<string>('scope');
     if (lama !== undefined && lama !== scope) await buangSalinan();
     await putKv('scope', scope);

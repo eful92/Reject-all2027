@@ -35,7 +35,7 @@ const PER_PLANT = [0, 2, 6];
 const DARI_SHEET: Record<number, string> = { 0: 'Jenis_item', 2: 'Coretan', 3: 'Master', 4: 'Jenis_defect', 6: 'Rak' };
 const PERAN: [string, string][] = [
   ['PIC', 'Menginput temuan di plant-nya. Masuk dengan PIN.'], ['SPV', 'Melihat, mengubah, dan menghapus temuan di plant-nya. Masuk dengan PIN.'],
-  ['SPV QA', 'Memantau reject asal Produksi di semua plant. Masuk dengan PIN.'], ['Manager', 'Melihat dashboard semua plant. Masuk dengan kata sandi.'], ['Admin', 'Mengatur semuanya. Masuk dengan kata sandi.'],
+  ['SPV QA', 'Memantau reject asal Produksi di plant-nya. Masuk dengan PIN.'], ['Manager', 'Melihat dashboard semua plant. Masuk dengan kata sandi.'], ['Admin', 'Mengatur semuanya. Masuk dengan kata sandi.'],
 ];
 /** w: lebar kolom di layar lebar. setengah: di HP berbagi baris dengan kolom sebelah. */
 type Col = { t: string; o?: readonly string[]; pilih?: (baris: string[]) => string[]; aktif?: (baris: string[]) => boolean; num?: boolean; kunci?: boolean; w?: string; setengah?: boolean; alias?: string; opsi?: (baris: string[]) => string[] };
