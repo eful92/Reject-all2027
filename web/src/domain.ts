@@ -55,6 +55,8 @@ export const kelompokDari = (jenis: string, item: string) =>
   jenis === 'Pipa Retail' && !infoJenis.has(jenis) ? 'Pipa Standart'
     // jenis bawaan yang sudah dihapus tetap dikenali untuk data lama
     : [...Object.entries(KELOMPOK), ...Object.entries(SUB_BAWAAN)].find(([, d]) => d.some(s => s.jenis === jenis && (jenis !== 'Kelox' || s.cocok!([jenis, item]))))?.[0] || jenis;
+/** Bagian yang masih ada. Kalau semuanya sudah diganti nama atau dihapus, PIC tetap bisa memilih semua jenis, bukan form kosong. */
+export const bagianAktif = (u: User) => (u.bagian || []).filter(b => KELOMPOK[b]?.length);
 export const dalamBagian = (u: User, r: { jenis: string; item: string }) => !u.bagian?.length || u.bagian.includes(kelompokDari(r.jenis, r.item));
 /** Terapkan daftar jenis item dari master. Isi J dan KELOMPOK diganti di tempat supaya semua layar ikut. */
 let jenisKini = '';

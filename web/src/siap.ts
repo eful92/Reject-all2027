@@ -44,7 +44,7 @@ export function cekSiap(m: Master, tanpaSandi: string[] = []): Kurang[] {
     const kosong = ada.filter(b => !orang.some(u => u.bagian!.includes(b)));
     if (kosong.length) hasil.push({ teks: `${p}: belum ada ${peran} untuk ${kosong.join(', ')}`, tab: TAB_SETTING.user, opsional: true });
     const tanpaIsi = orang.filter(u => !u.bagian!.some(b => ada.includes(b)));
-    if (tanpaIsi.length) hasil.push({ teks: `${p}: bagian ${tanpaIsi.map(u => u.nama).join(', ')} tidak aktif lagi, form mereka kosong`, tab: TAB_SETTING.user });
+    if (tanpaIsi.length) hasil.push({ teks: `${p}: bagian ${tanpaIsi.map(u => u.nama).join(', ')} sudah tidak ada, pilih lagi bagiannya`, tab: TAB_SETTING.user });
   }
   const umum = semua.filter(u => /^Nama PIC\b/.test(u.nama)).length;
   if (umum) hasil.push({ teks: `${umum} user masih bernama "Nama PIC …"`, tab: TAB_SETTING.user });
