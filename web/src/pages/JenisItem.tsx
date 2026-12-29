@@ -43,10 +43,13 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
     if (!ubah || !namaUbah || bentrok || kembar) return;
     const namaSub = new Map(ubah.sub.filter(x => x.asal).map(x => [ejaanSub(x.asal), ejaanSub(rapi(x.nama))]));
     const ganti = (x: string) => (x.trim() === ubah.asal ? namaUbah : x.trim());
+    // kelompok lama tidak punya jenis lagi: bagian PIC/SPV ikut pindah, supaya mereka tetap bisa input
+    const dulu = daftar.find(x => x[0] === ubah.asal)![1], pindah = !!dulu && dulu !== ubah.kelompok && !daftar.some(x => x[0] !== ubah.asal && x[1] === dulu);
+    const bagian = (x: string) => (pindah && x.trim() === dulu ? ubah.kelompok || namaUbah : ganti(x));
     const kolom = (teks: string | undefined, i: number, f = ganti) => lines(teks).map(l => l.split('|').map((x, n) => (n === i ? f(x) : x)).join('|')).join('\n');
     onUbah({
       ...master, jenisItem: daftar.map(x => (x[0] === ubah.asal ? [namaUbah, ubah.kelompok, ubah.satuan, isiSub.join(', ') || '-'] : x).join('|')).join('\n'),
-      kategori: kolom(master.kategori, 1), users: kolom(master.users, 3, x => x.split(',').map(ganti).filter(Boolean).join(', ')),
+      kategori: kolom(master.kategori, 1), users: kolom(master.users, 3, x => [...new Set(x.split(',').map(bagian).filter(Boolean))].join(', ')),
       plant: petakan(d => ({ ...d, jenis: (d.jenis || []).map(ganti), item: lines(d.item).map(l => {
         const x = l.split('|').map(y => y.trim());
         if (x[0] !== ubah.asal) return l;
