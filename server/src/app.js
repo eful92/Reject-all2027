@@ -67,8 +67,8 @@ export function kelompok(jenis, item, sendiri = {}) {
   if (jenis === 'Fitting' || jenis === 'Fitting PPR' || jenis === 'PPSU' || (jenis === 'Kelox' && !/PIP[AE]/i.test(item))) return 'Fitting';
   return PROJECT.includes(jenis) ? 'Pipa Project' : jenis;
 }
-/** Jenis buatan Admin yang dimasukkan ke salah satu kelompok utama: { nama: kelompok }. */
-export const jenisSendiri = master => Object.fromEntries(daftarJenis(master).filter(([n, k]) => k && kelompok(n, '') === n && n !== k).map(([n, k]) => [n, k]));
+/** Jenis yang kelompoknya diatur Admin, berbeda dari bawaan: { nama: kelompok }. */
+export const jenisSendiri = master => Object.fromEntries(daftarJenis(master).filter(([n, k]) => k && n !== 'Kelox' && kelompok(n, '') !== k).map(([n, k]) => [n, k]));
 const teksSql = v => `'${v.replace(/'/g, "''")}'`;
 export const kelompokSql = (j, i, sendiri = {}) => `CASE ${Object.entries(sendiri).map(([n, k]) => `WHEN ${j} = ${teksSql(n)} THEN ${teksSql(k)} `).join('')}WHEN ${j} IN ('Pipa Standart','Pipa Retail') THEN 'Pipa Standart'
   WHEN ${j} IN ('Fitting','Fitting PPR','PPSU') OR (${j} = 'Kelox' AND ${i} !~* 'PIP[AE]') THEN 'Fitting'

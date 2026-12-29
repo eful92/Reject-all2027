@@ -69,7 +69,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
   const sub = (f.item ? sejenis.find(s => isiSub(s).some(x => x[1] === f.item)) : undefined) // relasi item → sub kategori
     || sejenis.find(s => s.label === subPilih) || (sejenis.length === 1 ? sejenis[0] : undefined);
   const subAktif = sub?.label || '';
-  const box = f.jenis ? isBox(f.jenis) : grup === 'Fitting';
+  const box = f.jenis ? isBox(f.jenis) : !!KELOMPOK[grup]?.some(s => isBox(s.jenis));
   const barang = [...new Set((sub ? [sub] : subs).flatMap(s => isiSub(s).map(x => x[1])))];
   const semuaDefect = f.asal ? defectUntuk(master, f.asal, f.jenis, f.item) : [];
   const lepas = { item: '', scan: '', boxid: '', artikel: '' };
@@ -104,7 +104,7 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     const calon = [...new Set([f.jenis, ...subs.map(s => s.jenis)])].filter(isBox);
     const hit = kode ? calon.map(j => cariArtikel(master, f.plant, j, kode.artikel)).find(Boolean) : undefined;
     set({ scan: value, boxid: kode?.boxid || '', artikel: kode?.artikel || '', ...(value.trim() && { item: hit?.[1] || '' }), ...(hit && { jenis: hit[0] }) });
-    if (hit) setSub(subKelompok(master, f.plant, 'Fitting').find(s => s.jenis === hit[0] && (s.cocok?.(hit) ?? true))?.label || '');
+    if (hit) setSub(Object.keys(KELOMPOK).flatMap(g => subKelompok(master, f.plant, g)).find(s => s.jenis === hit[0] && (s.cocok?.(hit) ?? true))?.label || '');
     setMsg(!value.trim() || hit ? '' : !kode ? 'Format barcode salah. Harus BoxID|Article number.' : `Article number ${kode.artikel} belum ada di Master item jenis ${f.jenis || 'Fitting'}.`);
   }
   async function scanFoto(file?: File) {

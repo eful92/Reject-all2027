@@ -42,8 +42,8 @@ type Col = { t: string; o?: readonly string[]; pilih?: (baris: string[]) => stri
 const HAPUS = 'M4 7h16M9 7V4h6v3m3 0-1 13H7L6 7m4 4v5m4-5v5';
 
 /** Tabel berbasis teks "a|b|c" per baris. Baris kosong tidak ikut tersimpan. */
-type TabelProps = { judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void; aturan?: Aturan; kelas?: string; tambah?: string; grup?: (v: string) => string };
-function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kelas = '', tambah = '+ Tambah baris', grup }: TabelProps) {
+type TabelProps = { onMassal?: (f: File) => void; judul: string; berkas?: string; info: string; cols: Col[]; value: string; onChange: (v: string) => void; aturan?: Aturan; kelas?: string; tambah?: string; grup?: (v: string) => string };
+function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kelas = '', tambah = '+ Tambah baris', grup, onMassal }: TabelProps) {
   const hp = useHp();
   const [buka, setBuka] = useState(0); // di HP baris diringkas; yang diketuk terbuka untuk diubah
   const id = useRef(0);
@@ -56,7 +56,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
   const satu = cols.length === 1;
   const utama = cols.reduce((a, c, i) => (c.kunci ? i : a), 0);
   const [batas, setBatas] = useState(50); // daftar ribuan baris tidak dirender sekaligus
-  const [laporan, setLaporan] = useState<{ teks: string; salah: string[] } | null>(null);
+  const [laporan, setLaporan] = useState<{ teks: string; salah: string[]; file?: File } | null>(null);
   const kolom = satu ? [{ ...cols[0], kunci: true }] : cols;
   const nilaiRows = () => rows.map(r => r.v).filter(v => v.some((x, i) => !cols[i].o && x.trim()));
   const namaFile = (awalan: string) => `${awalan}-${berkas}.xlsx`.toLowerCase().replace(/\s+/g, '-');
@@ -73,15 +73,15 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
     setLaporan({ teks: 'Membaca file…', salah: [] });
     try {
       // pilihan yang saling bergantung diperiksa oleh aturan.lengkapi, bukan per kolom
-      const h = gabung(aturan?.lengkapi ? kolom.map(c => ({ ...c, pilih: undefined, o: c.opsi || c.alias ? undefined : c.o })) : kolom.map(c => ({ ...c, pilih: c.pilih && Object.keys(KELOMPOK) })), nilaiRows(), await bacaExcel(file), aturan);
+      const h = gabung(aturan?.lengkapi ? kolom.map(c => ({ ...c, pilih: undefined, o: c.opsi || c.alias ? undefined : c.o })) : kolom.map(c => ({ ...c, pilih: c.pilih && Object.keys(KELOMPOK) })), nilaiRows(), await bacaExcel(file, kolom.flatMap(c => [c.t, c.alias || '']).filter(Boolean), kolom.filter(c => c.kunci).map(c => c.t)), aturan);
       if (h.baru || h.diperbarui) commit(h.rows.map(row));
       setCari('');
       setLaporan({
         teks: `${h.baru} baru, ${h.diperbarui} diperbarui, ${h.sama} sudah ada (tidak digandakan)${h.salah.length ? `, ${h.salah.length} dilewati` : ''}.${h.baru || h.diperbarui ? ' Tekan Simpan perubahan.' : ''}`,
-        salah: h.salah.slice(0, 5),
+        salah: h.salah.slice(0, 5), file: h.salah.length ? file : undefined,
       });
     } catch (e) {
-      setLaporan({ teks: `Gagal import: ${/Kolom /.test((e as Error).message) ? (e as Error).message : 'file tidak bisa dibaca. Pakai file .xlsx.'}`, salah: [] });
+      setLaporan({ teks: `Gagal import: ${/Kolom /.test((e as Error).message) ? (e as Error).message : /format lama/.test((e as Error).message) ? (e as Error).message : 'file tidak bisa dibaca. Pakai file .xlsx.'}`, salah: [], file });
     }
   }
   const [cari, setCari] = useState('');
@@ -100,7 +100,7 @@ function Tabel({ judul, berkas = judul, info, cols, value, onChange, aturan, kel
         <label>Upload Excel<input type="file" accept=".xlsx" aria-label={`Import Excel ${judul}`} onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>
       </div>
       {aturan?.dasar && <button type="button" className="add semua" onClick={() => unduh(semua(), namaFile('master'))}>Unduh semua master ({jumlahSemua.toLocaleString('id-ID')} item)</button>}
-      {laporan && <div className="laporan" role="status"><p>{laporan.teks}</p>{laporan.salah.map(x => <small key={x}>{x}</small>)}</div>}
+      {laporan && <div className="laporan" role="status"><p>{laporan.teks}</p>{laporan.salah.map(x => <small key={x}>{x}</small>)}{onMassal && laporan.file && <button type="button" className="ok" onClick={() => onMassal(laporan.file!)}>Baca otomatis di Update massal</button>}</div>}
       {rows.length > 8 && <input type="search" className="cari" aria-label={`Cari di ${judul}`} placeholder="Cari…" value={cari} onChange={e => setCari(e.target.value)} />}
       {!tampil.length && <p className="kosong">{rows.length ? 'Tidak ada yang cocok.' : 'Belum ada isi.'}</p>}
       {satu && <Keping rows={tampil.map(x => x.r)} apa={cols[0].t.toLowerCase()} grup={grup} onHapus={id => commit(rows.filter(y => y.id !== id))}
@@ -191,6 +191,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
   useEffect(() => { if (!dirty) return; const f = (e: BeforeUnloadEvent) => e.preventDefault(); addEventListener('beforeunload', f); return () => removeEventListener('beforeunload', f); }, [dirty]);
   const [versi, setVersi] = useState(0); // tabel dipasang ulang saat master baru masuk dari server
   const [bentrok, setBentrok] = useState(false);
+  const [berkas, setBerkas] = useState<File | null>(null); // file dari menu Item yang diteruskan ke Update massal
   const diterima = useRef(master);
   const muat = (x: Master) => { aturJenis(x); setM(x); setVersi(v => v + 1); setDirty(false); setBentrok(false); };
   useEffect(() => {
@@ -204,7 +205,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
   const tanpaSandi = ada ? users(master).filter(u => !ada.includes(u.nama)).map(u => u.nama) : [];
   const kurang = cekSiap(m, tanpaSandi).sort((a, b) => +!!a.opsional - +!!b.opsional);
   const status = statusSetting(m, tanpaSandi);
-  const buka = (t: number | null) => { setTab(t); scrollTo(0, 0); };
+  const buka = (t: number | null) => { if (t !== 7) setBerkas(null); setTab(t); scrollTo(0, 0); };
   const menu = SEMUA_MENU.find(x => x.id === tab);
   const urusan = kurang.filter(k => k.tab === tab);
   const [yakin, setYakin] = useState<'' | 'contoh' | 'salin'>('');
@@ -297,7 +298,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
         {tab === 3 && plantList(m).length > 1 && lines(d.item).length > 0 && (
           <button type="button" className="add salin" onClick={() => massalkan('salin')}>{yakin === 'salin' ? `Ya, salin ke ${plantList(m).length - 1} plant lain` : `Salin ${lines(d.item).length.toLocaleString('id-ID')} item ${plant} ke semua plant`}</button>
         )}
-        {tab === 3 && <Tabel key={key} kelas="itemtabel" judul="Master item" berkas={`item ${plant}`}
+        {tab === 3 && <Tabel key={key} kelas="itemtabel" onMassal={f => { setBerkas(f); buka(7); }} judul="Master item" berkas={`item ${plant}`}
           info={sheetTabel().length ? `Item bawaan sudah tersedia. Daftar ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.` : 'Untuk ratusan item atau lebih, pakai menu Update massal.'} tambah="+ Tambah item"
           cols={[
             { t: KOLOM_ITEM[0], o: kelompokItem() }, { t: KOLOM_ITEM[1], o: subItem(), opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
@@ -315,7 +316,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
           {setPassword && buatPin && dirty && <p className="darisheet" role="note">Simpan perubahan dulu, baru buat PIN untuk orang yang baru ditambahkan.</p>}
           {setPassword && buatPin && <SandiUser master={master} tanpaSandi={tanpaSandi} setPassword={setPassword} buatPin={buatPin} onSelesai={cekAkun} />}
         </>}
-        {tab === 7 && <MasterExcel master={m} onTerapkan={async next => { aturJenis(next); await simpan(next); setVersi(v => v + 1); }} />}
+        {tab === 7 && <MasterExcel awal={berkas} master={m} onTerapkan={async next => { aturJenis(next); await simpan(next); setVersi(v => v + 1); }} />}
         {tab === 8 && (user.peran === 'Teknisi' ? <Teknis onMaster={onSaved} /> : <div className="card teknis"><div className="ch"><b>{m.sheet?.length ? 'Tersambung' : 'Belum tersambung'}</b><small>{m.sheet?.length ? `Tab yang dibaca: ${m.sheet.join(', ')}.` : 'Tanpa Google Sheet aplikasi tetap berjalan penuh.'}</small></div>
           <ol className="langkahsheet"><li>Buka menu <b>User & PIN</b>, buat kata sandi untuk akun <b>Teknisi</b>.</li><li>Keluar, lalu masuk sebagai <b>Teknisi</b>.</li><li>Buka menu ini lagi dan ikuti tiga langkahnya.</li></ol></div>)}
         {tab === 6 && <Tabel key={key} judul="Daftar rak" berkas={`rak ${plant}`} info={`Rak di ${plant}.`} cols={[{ t: 'Kode rak' }]} grup={areaRak} value={d.rak || ''} onChange={v => cfg({ rak: v })} />}

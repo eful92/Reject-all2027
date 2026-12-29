@@ -1,5 +1,6 @@
 /* Pratinjau update massal: apa saja yang berubah antara master sekarang dan isi file. Murni. */
 import { lines, type Master } from './domain';
+import { daftarJenis } from '../../server/src/master.js';
 
 export type Beda = { nama: string; baru: number; ubah: number; hapus: number; contoh: string[] };
 const KOLOM = ['jenis', '', 'article', 'harga', 'berat', 'category'];
@@ -31,6 +32,12 @@ function item(lama: Master, baru: Master): Beda {
   b.contoh.push(...contohBaru);
   return b;
 }
+/** Jenis dikenali dari namanya: sub kategori atau satuan yang berubah bukan berarti dihapus. */
+function jenis(lama: Master, baru: Master): Beda {
+  const per = (m: Master) => new Map(daftarJenis(m).map(r => [r[0].toLowerCase(), r]));
+  const a = per(lama), z = per(baru), hilang = [...a].filter(([k]) => !z.has(k)).map(([, r]) => r[0]);
+  return { nama: 'Jenis item', baru: [...z.keys()].filter(k => !a.has(k)).length, ubah: [...z].filter(([k, r]) => a.has(k) && a.get(k)!.join('|') !== r.join('|')).length, hapus: hilang.length, contoh: hilang.length ? [`Dihapus: ${hilang.slice(0, 5).join(', ')}`] : [] };
+}
 const contoh = (x: string) => /\bCONTOH\b/.test(x); // data contoh memang tidak ikut ke Excel
 function daftar(nama: string, lama: string[], baru: string[]): Beda {
   // beda spasi atau "Semua" yang tidak ditulis bukan perubahan
@@ -43,7 +50,7 @@ export function bandingMaster(lama: Master, baru: Master): Beda[] {
   const per = (m: Master, f: 'rak' | 'warna') => Object.entries(m.plant).flatMap(([p, d]) => lines(d[f]).map(x => `${pendek(p)} ${x}`));
   return [
     item(lama, baru),
-    daftar('Jenis item', lines(lama.jenisItem), lines(baru.jenisItem)),
+    jenis(lama, baru),
     daftar('Rak', per(lama, 'rak'), per(baru, 'rak')),
     daftar('Warna coretan', per(lama, 'warna'), per(baru, 'warna')),
     daftar('Jenis defect', lines(lama.defect), lines(baru.defect)),

@@ -1,5 +1,5 @@
 import { useState } from 'react';
-import { BAGIAN, jenisBawaan, lines, type Master } from '../domain';
+import { jenisBawaan, KELOMPOK, lines, type Master } from '../domain';
 import { daftarJenis, ejaanSub, subJenis } from '../../../server/src/master.js';
 
 const barisItem = (m: Master, jenis: string) => Object.values(m.plant).reduce((n, d) => n + lines(d.item).filter(x => x.split('|')[0].trim() === jenis).length, 0);
@@ -14,6 +14,8 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
   const [yakin, setYakin] = useState('');
   const [ubah, setUbah] = useState<{ asal: string; nama: string; kelompok: string; satuan: string; sub: { asal: string; nama: string }[] } | null>(null);
   const [subBaru, setSubBaru] = useState('');
+  const [kel, setKel] = useState<{ asal: string; nama: string } | null>(null);
+  const kelompokAda = [...new Set([...Object.keys(KELOMPOK).filter(k => daftar.some(r => r[1] === k)), 'Pipa Standart', 'Pipa Project', 'Fitting'])].filter(k => daftar.some(r => r[1] === k) || !/^pipa standar/i.test(k) || !daftar.some(r => /^pipa standar/i.test(r[1])));
   const rapi = (x: string) => x.replace(/[|\n,]/g, ' ').replace(/\s+/g, ' ').trim();
   const bersih = rapi(nama);
   const dobel = daftar.some(x => x[0].toLowerCase() === bersih.toLowerCase());
@@ -55,8 +57,18 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
     });
     setUbah(null);
   };
+  /** Ganti nama kelompok: semua jenis di dalamnya dan bagian PIC/SPV ikut. */
+  const namaKel = kel ? rapi(kel.nama) : '', kelBentrok = !!kel && namaKel !== kel.asal && [...daftar.map(x => x[1]).filter(Boolean), ...daftar.map(x => x[0]).filter(x => !daftar.some(y => y[0] === x && y[1] === kel.asal))].some(x => x !== kel.asal && x.toLowerCase() === namaKel.toLowerCase());
+  const simpanKel = () => {
+    if (!kel || !namaKel || kelBentrok) return;
+    onUbah({
+      ...master, jenisItem: daftar.map(x => [x[0], x[1] === kel.asal ? namaKel : x[1], x[2], x[3]].join('|')).join('\n'),
+      users: lines(master.users).map(l => l.split('|').map((x, n) => (n === 3 ? x.split(',').map(y => (y.trim() === kel.asal ? namaKel : y.trim())).filter(Boolean).join(', ') : x)).join('|')).join('\n'),
+    });
+    setKel(null);
+  };
   const isian = (v: { kelompok: string; satuan: string }, set: (x: { kelompok: string; satuan: string }) => void, kunci = false) => <>
-    <label>Kelompok di form<select value={v.kelompok} disabled={kunci} onChange={e => set({ kelompok: e.target.value, satuan: e.target.value === 'Fitting' ? 'BX' : 'BTG' })}>{BAGIAN.map(b => <option key={b}>{b}</option>)}<option value="">Berdiri sendiri</option></select></label>
+    <label>Kelompok di form<select value={v.kelompok} disabled={kunci} onChange={e => { const k = e.target.value; const baru = k === '+' ? rapi(prompt('Nama kelompok baru:') || '') : k; if (k !== '+' || baru) set({ kelompok: baru, satuan: baru === 'Fitting' ? 'BX' : v.satuan }); }}>{[...new Set([...kelompokAda, v.kelompok])].filter(Boolean).map(b => <option key={b}>{b}</option>)}<option value="">Berdiri sendiri</option><option value="+">+ Kelompok baru…</option></select></label>
     <label>Satuan<select value={v.satuan} onChange={e => set({ ...v, satuan: e.target.value })}><option value="BTG">Batang (pakai rak dan coretan)</option><option value="BX">Box (pakai scan barcode)</option></select></label>
   </>;
   return (
@@ -68,13 +80,13 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
           const n = barisItem(master, j);
           if (ubah?.asal === j) return (
             <form key={j} className="jenisubah" onSubmit={e => { e.preventDefault(); simpanUbah(); }}>
-              <label>Nama<input value={ubah.nama} autoFocus={!jenisBawaan.has(j)} disabled={jenisBawaan.has(j)} onChange={e => setUbah({ ...ubah, nama: e.target.value })} /></label>
-              {isian(ubah, x => setUbah({ ...ubah, ...x }), jenisBawaan.has(j))}
+              <label>Nama<input value={ubah.nama} autoFocus disabled={j === 'Kelox'} onChange={e => setUbah({ ...ubah, nama: e.target.value })} /></label>
+              {isian(ubah, x => setUbah({ ...ubah, ...x }), j === 'Kelox')}
               {j !== 'Kelox' && <fieldset><legend>Sub kategori</legend>
                 {ubah.sub.map((x, i) => <div key={i} className="subbaris"><input aria-label={`Sub kategori ${i + 1}`} value={x.nama} onChange={e => setUbah({ ...ubah, sub: ubah.sub.map((y, n) => (n === i ? { ...y, nama: e.target.value } : y)) })} /><button type="button" aria-label={`Hapus sub kategori ${x.nama || i + 1}`} onClick={() => setUbah({ ...ubah, sub: ubah.sub.filter((_, n) => n !== i) })}>✕</button></div>)}
                 <button type="button" className="add" onClick={() => setUbah({ ...ubah, sub: [...ubah.sub, { asal: '', nama: '' }] })}>+ Tambah sub kategori</button>
               </fieldset>}
-              {jenisBawaan.has(j) && <p className="note">{j} jenis bawaan: nama dan kelompoknya tetap{j === 'Kelox' ? '' : ', sub kategori dan satuannya bisa diubah'}.</p>}
+              {j === 'Kelox' && <p className="note">Kelox terbagi otomatis: pipa masuk Pipa Project, fitting masuk Fitting. Hanya satuannya yang bisa diubah.</p>}
               <div className="duo"><button type="button" onClick={() => setUbah(null)}>Batal</button><button className="go" disabled={!namaUbah || bentrok || !!kembar}>{bentrok ? 'Nama sudah ada' : kembar ? `"${kembar}" kembar` : 'Pakai'}</button></div>
             </form>
           );
@@ -89,6 +101,11 @@ export default function JenisItem({ master, plant, onUbah }: { master: Master; p
             </div>
           );
         })}
+      </div>
+      <div className="kelompokform"><b>Kelompok di form</b><small>Pilihan pertama yang dilihat PIC, dan yang dipakai untuk bagian PIC/SPV.</small>
+        {kelompokAda.filter(k => daftar.some(r => r[1] === k)).map(k => (kel?.asal === k ? (
+          <form key={k} onSubmit={e => { e.preventDefault(); simpanKel(); }}><input aria-label="Nama kelompok" autoFocus value={kel.nama} onChange={e => setKel({ ...kel, nama: e.target.value })} /><button type="button" onClick={() => setKel(null)}>Batal</button><button className="go" disabled={!namaKel || kelBentrok}>{kelBentrok ? 'Sudah ada' : 'Pakai'}</button></form>
+        ) : <div key={k}><span>{k}<small>{daftar.filter(r => r[1] === k).map(r => r[0]).join(', ')}</small></span><button type="button" className="ubah" aria-label={`Ubah kelompok ${k}`} onClick={() => setKel({ asal: k, nama: k })}>Ubah</button></div>))}
       </div>
       <form className="jenisbaru" onSubmit={e => { e.preventDefault(); tambah(); }}>
         <label>Jenis item baru<input value={nama} placeholder="Contoh: Pipa Conduit" onChange={e => setNama(e.target.value)} /></label>

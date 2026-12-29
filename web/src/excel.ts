@@ -1,5 +1,6 @@
 // Unduh .xlsx dari baris yang sedang tampil; pustaka baru dimuat saat dipakai.
 import { areaRak, barisSheet, SHEET, type Rec } from './domain';
+import { dariTeks } from './bacaMaster';
 
 const ANGKA = ['Berat', 'Total Berat', 'Jumlah Pipa Reject', 'Harga', 'Total Harga'];
 
@@ -33,12 +34,22 @@ export async function unduhMaster(tab: Record<string, (string | number)[][]>, pe
   const awal = { sheet: 'Petunjuk', stickyRowsCount: 0, columns: [{ width: 110 }], data: petunjuk.map((v, n) => [{ value: v, type: String, ...(!n && { fontWeight: 'bold' as const }) }]) };
   await tulis([awal, ...lembar] as unknown as Parameters<typeof tulis>[0]).toFile('master-reject.xlsx');
 }
+/** Excel (.xlsx) atau CSV. Jenis file dilihat dari isinya, bukan namanya. */
 export async function bacaMaster(file: File): Promise<Record<string, unknown[][]>> {
+  const awal = new Uint8Array(await file.slice(0, 4).arrayBuffer());
+  if (awal[0] === 0xd0 && awal[1] === 0xcf) throw new Error('File ini format lama (.xls) atau memakai password. Di Excel pilih Simpan Sebagai → Excel Workbook (.xlsx) tanpa password, lalu upload lagi.');
+  if (awal[0] !== 0x50 || awal[1] !== 0x4b) return { [file.name]: dariTeks((await file.text()).replace(/^\uFEFF/, '')) };
   const { default: baca } = await import('read-excel-file/browser');
   return Object.fromEntries((await baca(file)).map(x => [x.sheet, x.data as unknown[][]]));
 }
 
-export async function bacaExcel(file: File): Promise<unknown[][]> {
-  const { readSheet } = await import('read-excel-file/browser');
-  return readSheet(file);
+/** Lembar yang judul kolomnya paling cocok, mulai dari baris judulnya. File master berisi banyak tab, dan tab pertamanya Petunjuk. */
+export async function bacaExcel(file: File, judul: string[], kunci: string[]): Promise<unknown[][]> {
+  const kecil = (v: unknown) => String(v ?? '').replace(/\s+/g, ' ').trim().toLowerCase(), cari = new Set(judul.map(kecil)), wajib = new Set(kunci.map(kecil));
+  let hasil: unknown[][] = [], nilai = -1;
+  for (const rows of Object.values(await bacaMaster(file))) rows.slice(0, 20).forEach((r, n) => {
+    const ada = new Set(r.map(kecil).filter(v => cari.has(v))), x = ada.size + 10 * [...wajib].filter(v => ada.has(v)).length;
+    if (x > nilai) { nilai = x; hasil = rows.slice(n); }
+  });
+  return hasil;
 }

@@ -50,11 +50,9 @@ const SUB_BAWAAN: Record<string, Sub[]> = {
   ],
 };
 export const KELOMPOK: Record<string, Sub[]> = {};
-/** Pembagian tugas PIC dan SPV. Kosong pada user = semua bagian. */
-export const BAGIAN = ['Pipa Standart', 'Pipa Project', 'Fitting'];
 /** Kelompok sebuah temuan (sama dengan kelompokSql di server/src/app.js). */
 export const kelompokDari = (jenis: string, item: string) =>
-  jenis === 'Pipa Retail' ? 'Pipa Standart'
+  jenis === 'Pipa Retail' && !infoJenis.has(jenis) ? 'Pipa Standart'
     // jenis bawaan yang sudah dihapus tetap dikenali untuk data lama
     : [...Object.entries(KELOMPOK), ...Object.entries(SUB_BAWAAN)].find(([, d]) => d.some(s => s.jenis === jenis && (jenis !== 'Kelox' || s.cocok!([jenis, item]))))?.[0] || jenis;
 export const dalamBagian = (u: User, r: { jenis: string; item: string }) => !u.bagian?.length || u.bagian.includes(kelompokDari(r.jenis, r.item));
@@ -76,9 +74,13 @@ export function aturJenis(m?: { jenisItem?: string; plant?: Record<string, Plant
   for (const [n, kelompok, satuan] of daftar) infoJenis.set(n, { kelompok, box: satuan === 'BX' });
   J.splice(0, J.length, ...daftar.map(x => x[0]));
   for (const k of Object.keys(KELOMPOK)) delete KELOMPOK[k];
-  const bawaan = new Set(Object.values(SUB_BAWAAN).flat().map(s => s.jenis));
-  for (const k of KELOMPOK_UTAMA) KELOMPOK[k] = [...SUB_BAWAAN[k].filter(s => infoJenis.has(s.jenis)).flatMap(s => (s.jenis === 'Kelox' || (!pecah.has(s.jenis) && s.jenis !== 'Fitting') ? [s] : jadiSub(s.jenis))), ...daftar.filter(x => !bawaan.has(x[0]) && x[1] === k).flatMap(x => jadiSub(x[0]))];
-  for (const [n, k] of daftar) if (!bawaan.has(n) && !k) KELOMPOK[n] = jadiSub(n); // berdiri sendiri
+  // kelompok utama dulu, lalu kelompok buatan Admin; jenis tanpa kelompok berdiri sendiri
+  const urut = Object.values(SUB_BAWAAN).flat().map(x => x.jenis), taruh = (k: string, x: Sub[]) => { (KELOMPOK[k] ??= []).push(...x); };
+  for (const k of KELOMPOK_UTAMA) KELOMPOK[k] = [];
+  for (const [n, k] of [...daftar].sort((a, b) => (urut.indexOf(a[0]) + 1 || 99) - (urut.indexOf(b[0]) + 1 || 99))) {
+    if (n === 'Kelox') for (const g of KELOMPOK_UTAMA) taruh(g, SUB_BAWAAN[g].filter(s => s.jenis === n)); // terbagi dua menurut nama itemnya
+    else taruh(k || n, n === 'Pipa Project' && !pecah.has(n) ? SUB_BAWAAN[n].filter(s => s.jenis === n) : jadiSub(n));
+  }
 }
 /** Jenis bawaan punya aturan khusus (sub kategori, Kelox), jadi kelompoknya tidak bisa dipindah. */
 export const jenisBawaan = new Set(Object.values(SUB_BAWAAN).flat().map(s => s.jenis));

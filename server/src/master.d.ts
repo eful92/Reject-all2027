@@ -8,4 +8,4 @@ export function subJenis(r: readonly string[]): string[];
 export function tulisJenis(r: readonly string[]): string;
 export function ejaanSub(v: string): string;
 export function keTab(master: M): Record<string, (string | number)[][]>;
-export function gabungMaster<T extends M>(master: T, tab: Tab, sebelumnya?: string[]): { master: T; berubah: boolean; dipakai: string[]; salah: string[]; nama: string[]; jumlah: Record<string, number> };
+export function gabungMaster<T extends M>(master: T, tab: Tab, ingatan?: unknown): { master: T; berubah: boolean; dipakai: string[]; salah: string[]; nama: unknown; jumlah: Record<string, number> };
