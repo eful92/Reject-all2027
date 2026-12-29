@@ -293,7 +293,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
           <JenisItem key={versi} master={m} plant={plant} onUbah={touch} />
         )}
         {tab === 2 && <Tabel key={key} judul="Daftar warna" berkas={`warna ${plant}`} info={`Warna coretan di ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
-        {tab !== null && m.sheet?.includes(DARI_SHEET[tab]) && <p className="darisheet" role="note"><b>Diatur di Google Sheet,</b> tab {DARI_SHEET[tab]}. Ubah di sana; perubahan di sini akan tertimpa isi Sheet.</p>}
+        {tab !== null && m.sheet?.includes(DARI_SHEET[tab]) && <p className="darisheet" role="note"><b>Tersambung ke Google Sheet,</b> tab {DARI_SHEET[tab]}. Boleh diubah di sini atau di Sheet, keduanya digabung. Perubahan di sini tidak ditulis ke Sheet.</p>}
         {tab === 3 && plantList(m).length > 1 && lines(d.item).length > 0 && (
           <button type="button" className="add salin" onClick={() => massalkan('salin')}>{yakin === 'salin' ? `Ya, salin ke ${plantList(m).length - 1} plant lain` : `Salin ${lines(d.item).length.toLocaleString('id-ID')} item ${plant} ke semua plant`}</button>
         )}

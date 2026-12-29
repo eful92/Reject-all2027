@@ -558,3 +558,30 @@ test('tautan sekali pakai membuat sandi Admin di server tanpa ADMIN_PASSWORD', a
   assert.equal(await kirim('/mulai', { kode: 'kode-panjang', baru: 'sandi-admin-2' }), 400); // hanya sekali
   assert.equal(await kirim('/lupa', { nama: 'Admin', kode: '', baru: 'sandi-admin-2' }), 400);
 });
+
+test('gabungMaster: perubahan di aplikasi tidak ditimpa Sheet yang belum berubah', () => {
+  const J = r => [['Jenis item', 'Kelompok', 'Satuan'], ...r], M = r => [['Jenis item', 'Nama Item', 'HARGA', 'Plant'], ...r];
+  const tab = { Jenis_item: J([['Pipa Standart', 'Pipa Standart', 'BTG'], ['Fitting', 'Fitting', 'BX']]), Master: M([['Pipa Standart', 'Pipa A', 1000, ''], ['Fitting', 'Elbow', 5, '']]), Rak: [['Plant', 'Kode rak'], ['A', 'A1'], ['A', 'B1']], Jenis_defect: [['Jenis_cacat', 'Asal Reject'], ['Retak', 'Produksi']], Kategori_defect: [['Category'], ['Storage']] };
+  const awal = { plant: { 'Plant A': { item: '', warna: '', rak: 'lama', jenis: ['Pipa Standart', 'Fitting'] } }, defect: 'x|y' };
+  const a = gabungMaster(awal, tab, []); // pertama tersambung: Sheet menang
+  assert.deepEqual([a.master.plant['Plant A'].rak, a.master.jenisItem.split('\n').length], ['A1\nB1', 2]);
+  // tambah, ganti nama, hapus, dan ubah di aplikasi
+  const m = structuredClone({ ...a.master, sheet: a.dipakai });
+  m.jenisItem = 'Pipa Standart|Pipa Standart|BTG\nSambungan|Fitting|BX\nConduit|Pipa Project|BTG';
+  Object.assign(m.plant['Plant A'], { jenis: ['Pipa Standart', 'Sambungan', 'Conduit'], item: 'Pipa Standart|Pipa A||2000|\nSambungan|Elbow||5|', rak: 'A1\nC1' });
+  m.defect = 'Produksi|Retak|Semua\nProduksi|Basah|Semua'; m.kategori = 'Storage|Semua\nMuat|Semua';
+  const b = gabungMaster(m, tab, a.nama);
+  assert.equal(b.berubah, false);
+  assert.deepEqual(b.master.plant, m.plant);
+  // tetap bertahan setelah diingat dan disimpan sebagai JSON
+  assert.equal(gabungMaster(b.master, tab, JSON.parse(JSON.stringify(b.nama))).berubah, false);
+  // perubahan di Sheet masuk, perubahan aplikasi tidak hilang
+  const c = gabungMaster(b.master, { ...tab, Jenis_item: J([...tab.Jenis_item.slice(1), ['Valve', '', 'BX']]), Rak: [...tab.Rak, ['A', 'D1']], Master: M([['Pipa Standart', 'Pipa A', 3000, '']]) }, b.nama);
+  assert.deepEqual(new Set(c.master.jenisItem.split('\n').map(x => x.split('|')[0])), new Set(['Pipa Standart', 'Sambungan', 'Conduit', 'Valve']));
+  assert.deepEqual([new Set(c.master.plant['Plant A'].rak.split('\n')), c.master.plant['Plant A'].item], [new Set(['A1', 'C1', 'D1']), 'Pipa Standart|Pipa A||3000|']);
+  assert.ok(c.master.plant['Plant A'].jenis.includes('Valve'));
+  // sudah tersambung sebelum ada ingatan (bentuk lama): isi aplikasi dipertahankan
+  assert.equal(gabungMaster({ ...m, sheet: ['Jenis_item', 'Rak', 'Jenis_defect', 'Kategori_defect'] }, { ...tab, Master: [] }, []).berubah, false);
+  // import Excel (tanpa ingatan): isi file menang
+  assert.equal(gabungMaster({ ...m, sheet: a.dipakai }, tab).master.jenisItem.includes('Conduit'), false);
+});
