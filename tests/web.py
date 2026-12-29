@@ -832,6 +832,9 @@ with sync_playwright() as p:
             expect(d8.locator('#content')).to_contain_text('Tren per Area')
             kpi = d8.locator('.kpis').inner_text()
             assert 'Pipa (BTG)' in kpi and 'Fitting (BX)' in kpi and 'Tonase' in kpi and 'Total Qty' in kpi, kpi
+            f8 = next(x for x in p8.frames if x != p8.main_frame)
+            assert f8.evaluate("susunData([{tgl:'2026-12-29',asal:'Produksi',jenis:'FITTING',uom:'BX',qty:'1',plant:'P'}]).rows[0].kel") == 'Fitting'
+            assert f8.evaluate("(()=>{const lama=RAW;onData(susunData([{tgl:'2026-12-29',asal:'Produksi',jenis:'FITTING',uom:'BX',qty:'1',plant:'P'}]));const n=RAW.rows.length;onData(lama);return n})()") == 1, 'Fitting asal Produksi hilang dari dashboard'
             for peran in ('Manager', 'SPV QA', 'SPV Cibitung'):
                 masuk(p8, peran)
                 tab(p8, 'Dashboard')
