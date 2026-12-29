@@ -1,7 +1,8 @@
 import { useEffect, useRef, useState, type FormEvent } from 'react';
 import { db, type LocalRec } from '../db';
-import { bagianAktif, defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, type Sub, kategoriList, lines, newUid, nilai, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
+import { bagianAktif, defectUntuk, asalList, isBox, itemList, J, KELOMPOK, subKelompok, type Sub, kategoriList, lines, newUid, nilai, num, plantList, pecahScan, cariArtikel, qtyOk, tanpaLok, today, uom, type Form, type Master, type User } from '../domain';
 import { compress } from '../image';
+import { useHp } from '../layar';
 import { enqueue } from '../sync';
 import PilihDefect, { IsianDefect, useSering } from './PilihDefect';
 import '../motion';
@@ -42,6 +43,7 @@ function derive(m: Master, user: User, f: Form): Form {
 }
 
 export default function Input({ master, user, hidden, onSaved }: { master: Master; user: User; hidden: boolean; onSaved: (msg: string) => void }) {
+  const hp = useHp();
   const [raw, setRaw] = useState(kosong);
   const f = derive(master, user, raw);
   const [foto, setFoto] = useState<{ blob: Blob; url: string } | null>(null);
@@ -185,6 +187,12 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
     <label>{label}<input id={k} type={type} autoComplete="off" value={f[k]} onChange={e => set({ [k]: e.target.value })} /></label>
   );
 
+  const kg = num(f.tonase) * 1000;
+  const ringkasan: [string, string][] = [
+    ['Asal reject', f.asal], ['Item', f.item], ['Defect', f.defect.join(', ')],
+    ...(tanpaLok(f) ? [] : [['Lokasi', [f.rak, f.warna].filter(Boolean).join(', ')] as [string, string]]),
+    ['Berat', kg ? `${kg.toLocaleString('id-ID', { maximumFractionDigits: 2 })} kg` : f.item ? 'Belum ada di master' : ''], ['Nilai', f.total ? `Rp ${f.total}` : f.item ? 'Belum ada di master' : ''],
+  ];
   return (
     <form id="p0" className="appsheet" noValidate hidden={hidden} onSubmit={simpan}>
       <div className="kertas">
@@ -250,6 +258,10 @@ export default function Input({ master, user, hidden, onSaved }: { master: Maste
         {ant && <div className="baris">{input('nosj', 'No. SJ')}<div className="duo">{input('tglkirim', 'Tgl pengiriman', 'date')}{input('tglsampai', 'Tgl sampai', 'date')}</div></div>}
         </>}
       </div>
+      {!hp && <aside className="ringkasinput" aria-label="Ringkasan temuan">
+        <p className="jumlah"><b>{qtyOk(f.qty) ? (+f.qty).toLocaleString('id-ID') : 0}</b> {f.jenis ? uom(f.jenis) : ''}</p>
+        <dl>{ringkasan.map(([k, v]) => <div key={k}><dt>{k}</dt><dd className={v ? undefined : 'belum'}>{v || 'Belum diisi'}</dd></div>)}</dl>
+      </aside>}
       <p id="msg" role="status">{msg}</p>
       <div className="bar">
         <progress id="pg" max={wajib.length} value={wajib.length - sisa.length} aria-label="Kelengkapan" />

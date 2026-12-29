@@ -1,5 +1,6 @@
 # Changelog
 
+- 2026-12-29: **Login** jadi satu form biasa (plant, nama, PIN), plant dan nama terakhir diingat. **Desktop**: panel login bergambar tumpukan pipa, akun di sidebar, ringkasan temuan di samping form Input, tabel Data lebih bersih.
 - 2026-12-29: **Setting untuk SPV**: item, rak, coretan, dan template Excel plant-nya sendiri. Yang dikirim hanya perubahannya (`PUT /master/plant`), jadi tidak menimpa perubahan Admin atau SPV lain. SPV QA hanya melihat plant-nya. Fitting asal Produksi ikut dihitung di dashboard.
 - 2026-12-29: Dashboard: kartu Reject per Lokasi menampilkan qty, tonase, dan rupiah sekaligus (area, rak, grafik 12 bulan, rincian) tanpa tombol pilih. Istilah Nilai diganti Rupiah.
 - 2026-12-29: **Pilih jenis defect** dikelompokkan otomatis (Socket, Potongan, Ukuran, dst.), dua kolom, yang sering dipakai langsung tampil di form. Semua defect terjangkau (dulu hanya 60 pertama). PIN 3 angka dan cukup sekali per HP.

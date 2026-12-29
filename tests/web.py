@@ -112,11 +112,10 @@ with sync_playwright() as p:
             pg.click('.login .go')
         else:  # pilih plant (diingat), nama, lalu PIN
             expect(pg.locator('.masuk h2')).to_be_visible()
-            if pg.locator('.pilihan1').count():
-                pg.locator('.pilihan1 button', has_text='Lemah Abang' if nama.endswith(('LA', 'Lemah Abang')) else 'Cibitung').click()
-            pg.locator('.orang button', has_text=nama).click()
-            for angka in sandi or '482':
-                pg.locator('.tombolpin').get_by_role('button', name=angka, exact=True).click()
+            pg.select_option('#lplant', label='Lemah Abang' if nama.endswith(('LA', 'Lemah Abang')) else 'Cibitung')
+            pg.select_option('#lnama', nama)
+            pg.fill('#lpin', sandi or '482')
+            pg.locator('.login .go').click()
         expect(pg.locator('nav button', has_text='Akun')).to_be_visible()
 
     ctx, pg = buka(seed=[LAMA])
@@ -360,15 +359,18 @@ with sync_playwright() as p:
         p2.get_by_role('button', name='Simpan PIN baru').click()
         expect(p2.locator('#toast')).to_contain_text('PIN diganti')
         c3, p3 = buka()
-        p3.locator('.pilihan1 button', has_text='Cibitung').click()
-        p3.locator('.orang button', has_text='SPV Cibitung').click()
-        p3.keyboard.type('482')  # PIN lama ditolak, isian dikosongkan, papan ketik juga bisa
-        expect(p3.locator('.pin .err')).to_contain_text('PIN salah')
-        expect(p3.locator('.titik .isi')).to_have_count(0)
-        p3.keyboard.type('90')
-        for _ in range(2):
-            p3.keyboard.press('Backspace')
-        p3.keyboard.type('907')  # ketikan cepat tidak boleh terlewat
+        p3.select_option('#lplant', label='Cibitung')
+        p3.click('.login .go')
+        expect(p3.locator('.login .err')).to_contain_text('Pilih nama')
+        p3.select_option('#lnama', 'SPV Cibitung')
+        expect(p3.locator('#lpin')).to_be_focused()
+        p3.keyboard.type('482')
+        p3.keyboard.press('Enter')  # PIN lama ditolak, isian dikosongkan
+        expect(p3.locator('.login .err')).to_contain_text('PIN salah')
+        expect(p3.locator('#lpin')).to_have_value('')
+        p3.keyboard.type('9071')  # tidak bisa lebih dari 3 angka
+        expect(p3.locator('#lpin')).to_have_value('907')
+        p3.keyboard.press('Enter')
         expect(p3.locator('nav button', has_text='Akun')).to_be_visible()
 
         # server gangguan (500) lalu normal: tersimpan di HP, terkirim otomatis tanpa ditekan

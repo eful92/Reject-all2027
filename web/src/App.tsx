@@ -73,13 +73,13 @@ export default function App() {
   const konteks = user.peran === 'PIC' || user.peran === 'SPV' ? `${user.peran}, ${user.plant}${user.bagian?.length ? ', ' + user.bagian.join(' dan ') : ''}` : user.peran === 'SPV QA' ? `${user.peran}, ${user.plant}, asal Produksi` : `${user.peran}, semua plant`;
   const kontrolAkun = session ? (
     <>
-      <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => { setGantiSandi(!gantiSandi); setAkun(false); if (hp) scrollTo(0, 0); }}>{session.pin ? 'Ganti PIN' : hp ? 'Ganti kata sandi' : 'Sandi'}</button>
+      <button type="button" id="sandi" aria-pressed={gantiSandi} onClick={() => { setGantiSandi(!gantiSandi); setAkun(false); if (hp) scrollTo(0, 0); }}>{session.pin ? 'Ganti PIN' : 'Ganti kata sandi'}</button>
       <button id="akun" onClick={async () => {
         // HP dipakai bergantian: coba kirim dulu, dan jangan sampai PIC keluar tanpa tahu masih ada yang tertinggal
         if (pending) await sync().catch(() => {});
         const sisa = (await belumTerkirim()).find(x => x.nama === user.nama)?.n;
         if (sisa && !confirm(`${sisa} data belum terkirim. Data tetap aman di HP ini, tetapi baru terkirim setelah ${user.nama} masuk lagi di HP ini. Tetap keluar?`)) return;
-        await logout(); setTab(null); setGantiSandi(false); setAkun(false); qc.invalidateQueries(); }}>Keluar{hp ? '' : ` (${user.nama})`}</button>
+        await logout(); setTab(null); setGantiSandi(false); setAkun(false); qc.invalidateQueries(); }}>Keluar</button>
     </>
   ) : (
     <select id="akun" aria-label="Masuk sebagai" value={user.nama} onChange={async e => { await putKv('user', e.target.value); setTab(null); setAkun(false); qc.invalidateQueries({ queryKey: ['user'] }); }}>
@@ -96,7 +96,6 @@ export default function App() {
           <h1>{TABS[aktif][1]}</h1>
           <small id="ctx">{konteks}</small>
         </div>
-        {!hp && <div className="who">{kontrolAkun}</div>}
       </header>
       <main>
         {session && (pending > 0 || status.isError) && (
@@ -128,12 +127,14 @@ export default function App() {
           </div>
         ))}
       </main>
-      <nav aria-label="Menu utama" hidden={!hp && boleh.length < 2}>
+      <nav aria-label="Menu utama">
+        {!hp && <div className="mereknav"><img src={`${import.meta.env.BASE_URL}icon.svg`} alt="" /><b>Temuan Reject</b></div>}
         {urutan.map(i => (
           <button key={TABS[i][0]} type="button" aria-current={aktif === i ? 'page' : undefined} className={(aktif === i ? 'on' : '') + (hp && i === 0 ? ' utama' : '')} onClick={() => go(i)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={TABS[i][2]} /></svg><span>{TABS[i][0]}</span>
           </button>
         ))}
+        {!hp && <div className="who"><div className="siapanav"><i aria-hidden="true">{user.nama.trim().charAt(0).toUpperCase()}</i><div><b>{user.nama}</b><small>{user.peran}</small></div></div>{kontrolAkun}</div>}
         {hp && (
           <button type="button" aria-haspopup="dialog" onClick={() => setAkun(true)}>
             <svg viewBox="0 0 24 24" aria-hidden="true"><path d={ORANG} /></svg><span>Akun</span>

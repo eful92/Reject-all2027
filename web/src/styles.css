@@ -843,20 +843,10 @@ dialog.detail>p{margin:4px 0;font-size:13px;color:var(--mut)}
 .masuk{box-sizing:border-box;max-width:440px;min-height:100dvh;margin:0 auto;padding:calc(20px + env(safe-area-inset-top,0px)) 16px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
 .masuk h2{margin:8px 0 2px;font-size:21px;letter-spacing:-.02em}.masuk h3{margin:10px 0 6px;font-size:13px;font-weight:600;color:var(--mut)}
 .merek{display:flex;align-items:center;gap:10px}.merek img{width:40px;height:40px;border-radius:11px}.merek div{flex:1;min-width:0}.merek b{display:block;font-size:16px}.merek small{color:var(--mut);font-size:13px}.merek button{min-height:44px;padding:0 14px;font-size:13.5px;font-weight:600}
-.pilihan1{display:grid;gap:8px}.pilihan1 button{display:flex;align-items:center;justify-content:space-between;min-height:60px;padding:0 18px;border:1px solid var(--line);border-radius:16px;background:#fff;text-align:left}.pilihan1 b{font-size:17px}.pilihan1 small{color:var(--mut);font-size:13px}
 .masuk>input[type=search]{min-height:46px;border-radius:13px;background:#fff}
-.orang{display:grid;border-radius:16px;overflow:hidden;background:#fff;border:1px solid var(--hair)}
-.orang button{display:flex;align-items:center;gap:12px;min-height:58px;padding:8px 14px;border:0;border-radius:0;background:none;text-align:left}.orang button+button{border-top:1px solid var(--hair)}.orang button:disabled{opacity:.55}
-.orang span{min-width:0}.orang b{display:block;font-size:15.5px;overflow-wrap:anywhere}.orang small{font-size:12.5px;color:var(--mut)}
-:is(.orang,.siapa) i{flex:none;display:grid;place-items:center;width:38px;height:38px;border-radius:50%;background:#e0ece8;color:var(--head);font-size:14px;font-weight:700;font-style:normal}
 .masuk .tautan{margin-top:auto;min-height:44px;border:0;background:none;color:var(--head);text-decoration:underline;font-size:13.5px}
 .masuk .kembali{align-self:flex-start;min-height:44px;padding:0 12px 0 0;border:0;background:none;color:var(--head);font-weight:600}
 .masuk .muat{margin:4px 0;text-align:center;font-size:13.5px;color:var(--mut)}.gagalmuat{padding:16px;border-radius:16px;background:#fff;text-align:center}.gagalmuat p{margin:0 0 8px}
-.siapa{display:grid;justify-items:center;gap:2px;text-align:center}.siapa i{width:56px;height:56px;margin-bottom:4px;font-size:20px}.siapa b{font-size:18px}.siapa small{color:var(--mut);font-size:13.5px}
-.tanya{margin:6px 0 0;text-align:center;font-weight:500}.titik{display:flex;justify-content:center;gap:14px;padding:8px 0}.titik span{width:14px;height:14px;border:2px solid var(--head);border-radius:50%}.titik .isi{background:var(--head)}
-.titik.salah{animation:goyang .3s}.titik.salah span{border-color:var(--bad)}@keyframes goyang{25%{translate:-7px 0}75%{translate:7px 0}}
-.pin .err{min-height:20px;margin:0;text-align:center;font-weight:600}
-.tombolpin{display:grid;grid-template-columns:repeat(3,1fr);gap:8px;width:min(300px,100%);margin:0 auto}.tombolpin button{height:60px;border:0;border-radius:18px;background:#fff;font-size:24px;font-weight:600;box-shadow:0 1px 2px #10201d14}
 .pinbaru{margin-top:8px;padding:10px;border-radius:12px;background:#eef3f1}.pinbaru table{width:100%;border-collapse:collapse;font-size:13.5px;margin-bottom:8px}.pinbaru :is(td,th){padding:5px 4px;text-align:left;border-bottom:1px solid var(--line)}.pinbaru td:last-child{font-variant-numeric:tabular-nums;letter-spacing:.08em}
 body:has(.masuk){padding-left:0;background:#f1f4f3}
 .badge.antre{background:#fff1cc;color:#6b4e00}.badge.antre::before{content:none}
@@ -934,3 +924,65 @@ body:has(.masuk)::after{content:none}
 .seg+.semuadefect{margin-top:6px}dialog.edit fieldset:has(.semuadefect,.seg){max-height:none;overflow:visible;padding:8px 10px 10px}dialog.edit .semuadefect{min-height:48px}
 dialog.edit fieldset .seg{gap:6px}dialog.edit fieldset .seg button{flex:0 1 auto;min-width:0;min-height:44px;padding:4px 14px;border-radius:12px;font-size:14.5px;line-height:1.25}dialog.edit fieldset .seg button.on{background:#e0ece8;border-color:var(--head);color:var(--head);box-shadow:inset 0 0 0 1px var(--head)}
 @media(max-width:374px){.appsheet .duo label.cam{min-width:0;padding-left:4px;padding-right:4px;gap:5px;font-size:13.5px}.appsheet .duo{gap:6px}}
+
+/* ===== Layar masuk: form biasa, panel tumpukan pipa di layar lebar ===== */
+.hiasan{display:none}
+.masuk.login{gap:0}.masuk.login .merek{margin-bottom:28px}.masuk.login h2{margin:0 0 6px;font-size:26px;letter-spacing:-.025em}
+.masuk.login label:not(.lihat){margin:14px 0 6px;font-size:14px;font-weight:500;color:var(--fg)}
+.masuk.login :is(input:not([type=checkbox]):not([type=hidden]),select){width:100%;height:50px;min-height:50px;padding:0 14px;border:1px solid #c3cecb;border-radius:10px;background-color:#fff;font-size:16px;color:var(--fg)}
+.masuk.login :is(input,select):focus-visible{outline:2px solid var(--head);outline-offset:1px;border-color:var(--head)}.masuk.login select:disabled{background-color:#eef2f1;color:var(--mut)}
+.isipin{position:relative}.masuk.login .isipin input{padding-right:112px}.masuk.login .isipin input:not(:placeholder-shown){letter-spacing:.14em;font-variant-numeric:tabular-nums}
+.isipin button{position:absolute;right:3px;top:3px;height:44px;min-height:44px;padding:0 12px;border:0;background:none;color:var(--head);font-size:13.5px;font-weight:600}
+.masuk.login>.err{min-height:20px;margin:8px 0 0;font-weight:500}.masuk.login .go{width:100%;height:50px;min-height:50px;margin-top:8px;border-radius:10px;font-size:16px;font-weight:600}
+.masuk.login .muat{margin:14px 0 0;text-align:left;line-height:1.5}.masuk.login .tautan{align-self:flex-start;margin-top:auto;padding:12px 0 0}
+@media(min-width:900px){
+  .gerbang{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(460px,1fr);min-height:100dvh;background:#fff}
+  .hiasan{display:block;position:sticky;top:0;height:100dvh;overflow:hidden;background:#172927}.hiasan svg{position:absolute;inset:0;width:100%;height:100%}
+  .hiasan p{position:absolute;left:56px;top:52px;margin:0;max-width:26ch;color:#b9c9c5;font-size:17px;line-height:1.5}.hiasan b{display:block;margin-bottom:6px;color:#fff;font-size:40px;font-weight:600;letter-spacing:-.035em;line-height:1.1}
+  .gerbang .masuk{width:100%;max-width:392px;min-height:0;margin:auto;padding:40px 0}.gerbang .masuk .merek{display:none}.masuk.login .tautan{margin-top:20px}
+}
+/* ===== Desktop: rangka aplikasi ===== */
+@media(min-width:900px){
+  body{--side:224px;background:#f4f6f5}
+  nav{display:flex;flex-direction:column;padding:0 12px 12px;gap:2px}nav::before{content:none}
+  .mereknav{display:flex;align-items:center;gap:10px;padding:18px 8px 22px;color:#fff}.mereknav img{width:32px;height:32px;border-radius:8px;box-shadow:0 0 0 1px #ffffff26}.mereknav b{font-size:15.5px;font-weight:600;letter-spacing:-.01em}
+  nav>button{min-height:42px;padding:0 12px;border-radius:9px;font-size:14px;font-weight:500}nav>button.on,nav>button.on:hover{box-shadow:none;background:#ffffff17;font-weight:600}
+  nav .who{display:grid;grid-template-columns:1fr 1fr;gap:6px;margin-top:auto;padding-top:14px;border-top:1px solid #ffffff1a}
+  .siapanav{grid-column:1/-1;display:flex;align-items:center;gap:10px;min-width:0;padding:0 4px 6px}.siapanav i{flex:none;display:grid;place-items:center;width:34px;height:34px;border-radius:50%;background:#b08d57;color:#172927;font-style:normal;font-weight:700}
+  .siapanav div{min-width:0}.siapanav b{display:block;overflow:hidden;color:#fff;font-size:14px;font-weight:600;text-overflow:ellipsis;white-space:nowrap}.siapanav small{color:#a9bbb7;font-size:12.5px}
+  nav .who :is(button,select){width:100%;height:36px;min-height:36px;padding:0 8px;border:1px solid #ffffff24;border-radius:8px;background:transparent;color:#dfe8e6;font-size:13px;font-weight:500}nav .who select{grid-column:1/-1;background:#213a37}nav .who button:hover{background:#ffffff14}nav .who #sandi:nth-last-child(2):not(:only-of-type){white-space:nowrap}
+  header{padding:16px 28px 14px;background:#fff;border-bottom:1px solid #e3e8e6}header h1{font-size:21px;font-weight:600;letter-spacing:-.025em}header #ctx{font-size:13.5px;color:var(--mut)}
+  main{padding:20px 28px 32px}
+  /* input: form di kiri, ringkasan dan tombol simpan di kanan */
+  #p0{max-width:920px;margin:0}.appsheet .kertas{padding:10px 24px 14px;border:1px solid #e3e8e6;border-radius:14px;box-shadow:none}
+  .appsheet .baris{padding:12px 0}.appsheet .lb{margin-bottom:6px;font-size:13.5px}
+  .appsheet :is(input:not([type=file]),.fld),.appsheet .seg button,.appsheet .qty button,.appsheet label.cam{min-height:42px;height:42px;border-radius:9px;font-size:14px}.appsheet .seg button:has(+button),.appsheet .seg button{height:auto}
+  .ringkasinput{display:none}
+  /* data */
+  #p1 .lembar{border:1px solid #e3e8e6;border-radius:14px;overflow:hidden;background:#fff}#p1 .lembar .alat{padding:8px 10px 8px 16px;background:#fff;border:0;border-bottom:1px solid #e3e8e6}
+  #p1 .lembar .tbl{border:0}#p1 .lembar .tbl tr>*{height:40px;border-left:0;border-right:0;border-color:#eceff0}
+  #p1 .lembar .tbl thead th{background:#f7f9f8;border-bottom-color:#dde3e1}#p1 .lembar .tbl thead button{min-height:38px;color:#4a5a56}#p1 .lembar .tbl thead i{opacity:.45}#p1 .lembar .tbl thead button:is(:hover,.tersaring) i{opacity:1}
+  #p1 .lembar .tbl tbody tr>*{background:#fff}#p1 .lembar .tbl tbody th{color:var(--mut)}#p1 .lembar .tbl tbody tr:hover>*{background:#f3f7f6}#p1 .lembar .tbl tbody tr.dipilih>*{background:#e3efeb}
+  #p1 .lembar .tbl tbody td.nama{font-weight:600}#p1 .lembar .tbl tfoot tr>*{background:#f7f9f8}.lembar .tbl{max-height:calc(100dvh - 216px)}
+  #p1>#q{height:40px;min-height:40px;border-radius:9px}#p1>.saring>*{height:40px;min-height:40px;border-radius:9px}
+  /* setting */
+  #p2 .card,.grupmenu{border:1px solid #e3e8e6;box-shadow:none}
+}
+@media(min-width:1140px){
+  #p0:not([hidden]){display:grid;grid-template-columns:minmax(0,1fr) 312px;grid-template-rows:auto auto 1fr;gap:0 20px;max-width:1240px;align-items:start}
+  #p0 .kertas{grid-column:1;grid-row:1/4}
+  #p0 .ringkasinput{display:block;grid-column:2;grid-row:1;padding:18px 20px 8px;border:1px solid #e3e8e6;border-bottom:0;border-radius:14px 14px 0 0;background:#fff}
+  .ringkasinput .jumlah{margin:0 0 10px;color:var(--mut);font-size:15px}.ringkasinput .jumlah b{color:var(--fg);font-size:38px;font-weight:600;letter-spacing:-.04em;font-variant-numeric:tabular-nums}
+  .ringkasinput dl{margin:0}.ringkasinput dl div{display:grid;grid-template-columns:84px minmax(0,1fr);gap:10px;padding:9px 0;border-top:1px solid #eceff0;font-size:13.5px;line-height:1.4}.ringkasinput dt{color:var(--mut)}.ringkasinput dd{margin:0;font-weight:500;overflow-wrap:anywhere}.ringkasinput dd.belum{color:#8a9894;font-weight:400}
+  #p0.appsheet .bar{grid-column:2;grid-row:2;position:static;display:grid;grid-template-columns:88px 1fr;gap:8px;margin:0;padding:12px 20px 20px;border:1px solid #e3e8e6;border-top:0;border-radius:0 0 14px 14px;background:#fff;box-shadow:none}#p0.appsheet .bar progress{grid-column:1/-1}#p0.appsheet .bar button{min-height:44px;border-radius:9px}
+  #p0 #msg{grid-column:2;grid-row:3;margin:10px 4px 0}
+}
+.gerbang .masuk.login{box-shadow:none}
+.masuk.login select{appearance:none;padding-right:40px;background-image:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='%23213a37' stroke-width='2' stroke-linecap='round' stroke-linejoin='round'%3E%3Cpath d='M7 10l5 5 5-5'/%3E%3C/svg%3E");background-repeat:no-repeat;background-position:right 12px center;background-size:20px}
+@media(min-width:900px){
+  nav .who :is(#sandi,#akun){display:flex;align-items:center;justify-content:center;width:100%;height:36px;min-height:36px;padding:0 6px;border:1px solid #ffffff24;border-radius:8px;background:transparent;color:#dfe8e6;font-size:13px;font-weight:500;white-space:nowrap}
+  nav .who select#akun{display:block;grid-column:1/-1;background:#213a37}nav .who :is(#sandi,#akun):hover{background:#ffffff14}nav .who #sandi[aria-pressed=true]{background:#ffffff24}
+  nav .who #sandi:where(:first-of-type){grid-column:auto}
+  .appsheet .seg button{flex:1 1 auto;min-width:0}.appsheet .baris{border:0}
+}
+@media(min-width:900px) and (max-width:1139px){#p1>#q{flex:1 1 100%;max-width:none}#p1>.saring{flex:1 1 100%;justify-content:flex-start}}
