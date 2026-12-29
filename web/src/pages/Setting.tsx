@@ -21,7 +21,7 @@ const MENU: { judul: string; isi: Menu[] }[] = [
   { judul: 'Pilihan di form PIC', isi: [
     { id: 0, nama: 'Jenis item', ringkas: 'Produk yang bisa dilaporkan', jelas: 'Produk yang bisa dipilih PIC di form. Matikan yang tidak ada di plant itu.', ikon: 'M4 4h7v7H4zM13 4h7v7h-7zM4 13h7v7H4zM13 13h7v7h-7z' },
     { id: 3, nama: 'Item', ringkas: 'Nama barang, berat, harga', jelas: 'Daftar barang beserta berat dan harganya. Tonase dan nilai kerugian dihitung dari sini.', ikon: 'M12 3 4 7v10l8 4 8-4V7zM4 7l8 4 8-4M12 11v10' },
-    { id: 6, nama: 'Rak', ringkas: 'Lokasi asal pipa', jelas: 'Lokasi asal pipa reject. Huruf depannya menjadi area di dashboard: A1 dan A2 masuk Area A.', ikon: 'M4 3v18M20 3v18M4 8h16M4 15h16' },
+    { id: 6, nama: 'Rak', ringkas: 'Lokasi asal pipa', jelas: 'Lokasi asal pipa reject. Cukup isi hurufnya: A, B, C. Kalau diisi A1-B1, dashboard tetap menghitungnya sebagai A.', ikon: 'M4 3v18M20 3v18M4 8h16M4 15h16' },
     { id: 2, nama: 'Coretan', ringkas: 'Warna tanda pada pipa', jelas: 'Warna tanda pada pipa reject yang bisa dipilih PIC. Tiap plant boleh berbeda.', ikon: 'M4 20l4-1L19 8l-3-3L5 16zM14 7l3 3' },
     { id: 4, nama: 'Defect & handling', ringkas: 'Jenis kerusakan dan penyebabnya', jelas: 'Jenis kerusakan dan penyebabnya (handling). Berlaku untuk semua plant.', ikon: 'M12 3 2 20h20zM12 10v4m0 3v.5' },
   ] },
