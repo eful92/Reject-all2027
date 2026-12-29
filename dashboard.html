@@ -940,8 +940,8 @@ function reload(force){
 }
 
 function onData(d){
-  // Fitting tidak punya reject Produksi: barisnya tidak ikut Dashboard (tetap ada di halaman Data)
-  d.rows = d.rows.filter(function (r){ return !(r.kel === 'Fitting' && r.asal === 'Produksi'); });
+  // Dashboard lama dari Google Sheet: Fitting tidak punya reject Produksi. Di aplikasi semua temuan yang diinput ikut dihitung.
+  if (!d.aplikasi) d.rows = d.rows.filter(function (r){ return !(r.kel === 'Fitting' && r.asal === 'Produksi'); });
   RAW = d;
   document.getElementById('updated').textContent = 'Diperbarui ' + d.generatedAt;
   buatPengalihProduk();
