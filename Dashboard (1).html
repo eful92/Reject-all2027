@@ -395,7 +395,7 @@ body.satu-layar .main{
 }
 body.satu-layar #content{
   flex:1;min-height:0;display:grid;
-  grid-template-rows:auto auto minmax(0,1fr) minmax(0,1fr);
+  grid-template-rows:auto minmax(0,1fr) minmax(0,1fr);
   gap:clamp(8px,.48vw,20px);
 }
 body.satu-layar body.satu-layar .hero h1{font-size:clamp(15px,.95vw,42px)}
@@ -1524,7 +1524,7 @@ function legenda(items){
 
 /* ---- 3.5.1 Batang + garis (tren bulanan) ---- */
 function grafikTren(labels, batangData, garisData, opt){
-  var W = lebarGrafik(), H = 290, L = 58, R = garisData ? 56 : 18, T = 14, B = 40;
+  var W = lebarGrafik(), H = 290, L = 58, R = garisData ? 66 : 18, T = 14, B = 40;
   var x0 = L, x1 = W - R, y0 = T, y1 = H - B;
   var n  = labels.length || 1;
   var lebar = (x1 - x0) / n;
@@ -1823,7 +1823,6 @@ function layarPenuh(rows, years, banyakTahun) {
     + pojok;
 
   return blokKPI(rows, banyakTahun)
-       + blokSorotan(rows, banyakTahun)
        + '<div class="layar layar--atas">' + atas + '</div>'
        + '<div class="layar layar--bawah">' + bawah + '</div>';
 }
@@ -1832,15 +1831,16 @@ function layarPenuh(rows, years, banyakTahun) {
    3.6 PENYUSUNAN TAMPILAN
    ========================================================== */
 /* Tabel peringkat: jumlah, tonase, dan nilai berdampingan. */
-function peringkat(judul, kepala, rows, kunci, maksBaris){
+function peringkat(judul, kepala, rows, kunci, maksBaris){ return kartu(judul, '', tabelPeringkat(kepala, rows, kunci, maksBaris), ''); }
+function tabelPeringkat(kepala, rows, kunci, maksBaris){
   var daftar = rekapKunci(rows, kunci).sort(function(a, b){ return b.rp - a.rp || b.q - a.q; }).slice(0, maksBaris);
-  var maksQ = Math.max.apply(null, daftar.map(function(x){ return x.q; }).concat([1]));
-  return kartu(judul, '', '<div class="eks__gulir"><table class="eks__tabel tabel-ringkas"><thead><tr><th>' + kepala + '</th><th>' + sat()
+  var ukur = daftar.some(function(x){ return x.rp; }) ? 'rp' : 'q', maksB = Math.max.apply(null, daftar.map(function(x){ return x[ukur]; }).concat([1]));
+  return '<div class="eks__gulir"><table class="eks__tabel tabel-ringkas"><thead><tr><th>' + kepala + '</th><th>' + sat()
     + '</th><th>Ton</th><th>Rupiah</th></tr></thead><tbody>'
     + daftar.map(function(x){
-        return '<tr><td><span>' + esc(x.k) + '</span><i style="width:' + (x.q / maksQ * 100) + '%"></i></td><td>' + num(x.q)
+        return '<tr><td><span>' + esc(x.k) + '</span><i style="width:' + (x[ukur] / maksB * 100) + '%"></i></td><td>' + num(x.q)
           + '</td><td>' + num(x.kg / 1000, 2) + '</td><td>' + (x.rp ? rupiahRingkas(x.rp) : '-') + '</td></tr>';
-      }).join('') + '</tbody></table></div>', '');
+      }).join('') + '</tbody></table></div>';
 }
 
 /* ---- Dashboard SPV QA: hanya reject Produksi (coretan, top item, tren week, bulan, tahun) ---- */
@@ -1877,17 +1877,11 @@ function dashboardQA(rows){
   var kpi = '<div class="kpis">'
     + kartuKPI('', '#314745', 'Reject Produksi ' + a.label, '<span id="qaKini">' + num(b.kini) + '</span>', ' ' + sat(rows), a.labelLalu + ': ' + num(b.lalu), mq.vals, tandaBanding(b))
     + kartuKPI('', '#5B6470', 'Total periode', '<span id="tigaQty">' + num(q) + '</span>', ' ' + sat(rows), num(rows.length) + ' kejadian', null, '')
-    + kartuKPI('', '#A9762A', 'Tonase', num(kg / 1000, 3) + ' ton', '', 'Rata-rata ' + num(kg / (rows.length || 1), 1) + ' kg/kejadian', null, '')
-    + kartuKPI('', '#4F6F52', 'Rupiah Kerugian', rupiah(rp), '', (q ? rupiah(rp / q) : 'Rp 0') + ' per ' + sat(rows), null, '')
+    + kartuKPI('', '#A9762A', 'Tonase', num(kg / 1000, 3) + ' ton', '', '', null, '')
+    + kartuKPI('', '#4F6F52', 'Rupiah Kerugian', rupiah(rp), '', '', null, '')
     + kartuKPI('', '#8C3B34', 'Defect utama', '<span class="kpi__teks">' + esc(teratas ? teratas.k : '-') + '</span>', '', teratas ? num(teratas.v) + ' ' + sat(rows) + ' (' + num(persen(teratas.v, q), 1) + '%)' : '', null, '')
     + '</div>';
-  var naik = [['Defect', kunciDefect], ['Item', function(r){ return r.item; }], ['Area', function(r){ return r.area ? 'Area ' + r.area + ' ' + r.plant.replace(/^Plant /, '') : []; }]].map(function(x){
-    return grupKunci(rows, x[1]).map(function(g){ var v = bandingBulan(g.rows, a); return { jenis:x[0], k:g.k, b:v, d:v.kini - v.lalu }; }).filter(function(g){ return g.k !== '(kosong)' && g.d > 0; }).sort(function(m, n){ return n.d - m.d; })[0];
-  }).filter(Boolean);
-  var perhatian = '<div class="insight"><h3>Perlu perhatian, ' + a.label + ' dibanding ' + a.labelLalu + '</h3><ul>' + (naik.length ? naik.map(function(n){
-    return '<li><i style="background:#8C3B34"></i><span>' + n.jenis + ' yang paling naik: <b>' + esc(n.k) + '</b>, ' + num(n.b.lalu) + ' menjadi <b>' + num(n.b.kini) + '</b>.</span></li>'; }).join('')
-    : '<li><i style="background:#4F6F52"></i><span>Tidak ada defect, item, atau area yang naik.</span></li>') + '</ul></div>';
-  return '<div class="utama">' + kpi + perhatian
+  return '<div class="utama">' + kpi
     + kartuTren('Tren Kerusakan per Defect', 'Defect asal Produksi, 12 bulan terakhir, dibanding bulan lalu.', rows, grupKunci(rows, kunciDefect), 'Defect')
     + '<div class="grid grid--2">' + kartu('Pareto Defect Produksi', '', paretoDefect(rows), LEGENDA_PARETO(rows)) + kartu('Pareto Item', '', paretoKolom(rows, 'item'), LEGENDA_PARETO(rows)) + '</div>'
     + (PLANT === 'semua' && daftarPlant().length > 1 ? kartuTren('Tren per Plant', '', rows, grupKunci(rows, function(r){ return r.plant; }), 'Plant') : '')
@@ -1935,13 +1929,6 @@ function kartuArea(rows){
 function warnaLok(v, maks){ var k = maks ? v / maks : 0; return { gelap:k > .55, k:(k > .55 ? 72 + (k - .55) / .45 * 28 : 10 + k * 45).toFixed(0) + '%' }; }
 /** Qty, tonase, dan rupiah dalam satu baris pendek. */
 function tigaLok(rows, pemisah){ return [LOK_M.q.fmt(total(rows, LOK_M.q.get), rows), LOK_M.kg.fmt(total(rows, LOK_M.kg.get)), LOK_M.rp.fmt(total(rows, LOK_M.rp.get))].map(function(x){ return x.replace(/ /g, '\u00a0'); }).join(pemisah || ' \u00b7 '); }
-/** grup: [{ k, rows }], diurutkan menurut qty. */
-function barisLok(judul, grup, jml){
-  grup = grup.map(function(g){ return { k:g.k, rows:g.rows, v:total(g.rows, LOK_M.q.get) }; }).sort(function(x, y){ return y.v - x.v; });
-  var maks = grup.length ? grup[0].v : 1;
-  return '<div class="lok__baris"><h5>' + judul + '</h5>' + grup.slice(0, 4).map(function(x){
-    return '<div><span title="' + esc(x.k) + '">' + esc(x.k) + '</span><b>' + num(persen(x.v, jml), 0) + '%</b><i><u style="width:' + (persen(x.v, maks)).toFixed(0) + '%"></u></i><small>' + tigaLok(x.rows) + '</small></div>'; }).join('') + '</div>';
-}
 function isiLokasi(){
   var M1 = LOK_M.q, semua = LOK_ROWS.filter(function(r){ return r.area; }), deret = deretBulan(LOK_ROWS, 12);
   if (LOK.bln !== null && !deret.some(function(b){ return b.i === LOK.bln; })) LOK.bln = null;
@@ -1954,7 +1941,7 @@ function isiLokasi(){
   var pilih = semuaArea.filter(function(a){ return a.plant === LOK.pl && a.area === LOK.a; })[0];
   if (!pilih) pilih = urut[0];
 
-  var atas = '<div class="lok__alat">' + (LOK.bln === null ? '<span>Semua bulan. Ketuk area atau bulan untuk rincian.</span>' : '<button type="button" class="lok__bulan" ' + kunciLok('bln', [LOK.bln]) + '>' + labelBln(LOK.bln) + ' \u2715</button>') + '</div>';
+  var atas = '<div class="lok__alat">' + (LOK.bln === null ? '' : '<button type="button" class="lok__bulan" ' + kunciLok('bln', [LOK.bln]) + '>' + labelBln(LOK.bln) + ' \u2715</button>') + '</div>';
 
   var plants = {}; semuaArea.forEach(function(a){ (plants[a.plant] = plants[a.plant] || []).push(a); });
   var nama = Object.keys(plants).sort();
@@ -1967,14 +1954,13 @@ function isiLokasi(){
       }).join('') + '</div></div>';
   }).join('');
   var tanpa = total(LOK_ROWS, function(r){ return r.qty; }) - total(semua, function(r){ return r.qty; });
-  if (tanpa > 0) peta += '<p class="area__info">' + num(tanpa) + ' ' + sat() + ' tanpa lokasi rak (mis. Antar Site) tidak masuk peta.</p>';
+  if (tanpa > 0) peta += '<p class="area__info">' + num(tanpa) + ' ' + sat() + ' tanpa area</p>';
   return atas + '<div class="lok"><div class="lok__peta">' + peta + '</div>' + rincianLokasi(pilih, ambil(pilih).rows, urut, jml, deret) + '</div>';
 }
 function rincianLokasi(area, rowsArea, urut, jml, deret){
   var M1 = LOK_M.q;
   var lengkap = area.rows, rows = rowsArea, v = total(rows, M1.get);
   // 12 bulan
-  var per = {}; lengkap.forEach(function(r){ per[blnRow(r)] = (per[blnRow(r)] || 0) + M1.get(r); });
   // satu grafik, tiga pita: skala tiap pita sendiri karena satuannya berbeda
   var perBln = {}; lengkap.forEach(function(r){ var i = blnRow(r); (perBln[i] = perBln[i] || []).push(r); });
   var pita = [
@@ -1995,31 +1981,15 @@ function rincianLokasi(area, rowsArea, urut, jml, deret){
   var a = acuanBulan(LOK_ROWS);
   if (LOK.bln !== null && LOK.bln !== a.kini) a = { kini:LOK.bln, sampai:31, label:labelBln(LOK.bln), labelLalu:labelBln(LOK.bln - 1) };
   var kini = lengkap.filter(function(r){ return blnRow(r) === a.kini; }), lalu = lengkap.filter(function(r){ return blnRow(r) === a.kini - 1 && +String(r.tgl).slice(8, 10) <= a.sampai; });
-  var banding = ['q', 'kg', 'rp'].map(function(m){
-    var k = total(kini, LOK_M[m].get), l = total(lalu, LOK_M[m].get), nama = LOK_M[m].nama.toLowerCase();
-    if (!l) return '';
-    var p = Math.round((k - l) / l * 100);
-    return nama + (p ? (p > 0 ? ' <b class="lok__naik">naik ' + (p >= 300 ? 'jadi ' : '') : ' <b class="lok__turun">turun ') + (p >= 300 ? num(k / l, 1) + ' kali lipat' : num(Math.abs(p)) + '%') + '</b>' : ' <b>sama</b>');
-  }).filter(Boolean).join(', ');
-  var df = kelompokDefect(rows, M1.get), hd = kelompok(rows, 'kat', M1.get);
-  var puncak = deret.slice().sort(function(x, y){ return (per[y.i] || 0) - (per[x.i] || 0); })[0];
-  var catatan = [];
-  if (v) {
-    catatan.push('Penyebab utama <b>' + esc(df[0].k) + '</b> (' + num(persen(df[0].v, v), 0) + '%)' + (hd.length && hd[0].k !== '(kosong)' ? ', handling terbanyak <b>' + esc(hd[0].k) + '</b> (' + num(persen(hd[0].v, v), 0) + '%)' : '') + '.');
-  } else catatan.push('Tidak ada reject di ' + (LOK.bln === null ? 'periode ini' : labelBln(LOK.bln)) + '.');
-  catatan.push(banding && kini.length ? a.label + ' dibanding ' + a.labelLalu + ': ' + banding + '.'
-    : kini.length ? a.label + ' <b class="lok__naik">' + tigaLok(kini) + '</b>, ' + a.labelLalu + ' tidak ada.' : lalu.length ? a.label + ' tidak ada reject, ' + a.labelLalu + ' ' + tigaLok(lalu) + '.' : a.label + ' dan ' + a.labelLalu + ' tidak ada reject.');
-  if (LOK.bln === null && per[puncak.i]) catatan.push('Bulan tertinggi <b>' + puncak.label + '</b>, ' + tigaLok(perBln[puncak.i]) + '.');
-  var baru = rows.slice().sort(function(x, y){ return x.tgl < y.tgl ? 1 : -1; }).slice(0, 3);
-  var tersaring = !!(FILTER.area && FILTER.area[area.area]), urutan = 'Urutan ' + (urut.indexOf(area) + 1) + ' dari ' + urut.length + ' area';
-  return '<section class="lok__rinci" aria-live="polite"><header><h4>' + esc(area.nama) + '</h4><small>' + urutan + (jml ? ', ' + num(persen(v, jml), 1) + '% dari semua lokasi' : '') + '</small>'
+  // naik/turun tiap ukuran, langsung di bawah angkanya
+  var geser = function(m){ var k = total(kini, LOK_M[m].get), l = total(lalu, LOK_M[m].get); return k || l ? tandaBanding({ kini:k, lalu:l }) : ''; };
+  var tersaring = !!(FILTER.area && FILTER.area[area.area]), urutan = '#' + (urut.indexOf(area) + 1) + ' dari ' + urut.length;
+  return '<section class="lok__rinci" aria-live="polite"><header><h4>' + esc(area.nama) + '</h4><small>' + urutan + (jml ? ' \u00b7 ' + num(persen(v, jml), 1) + '%' : '') + '</small><span class="kpi__banding" title="' + a.label + ' dibanding ' + a.labelLalu + '">' + a.label.slice(0, 3) + ' vs ' + a.labelLalu.slice(0, 3) + '</span>'
     + '</header>'
-    + '<div class="lok__angka"><div><small>Qty</small><b>' + num(total(rows, LOK_M.q.get)) + ' <i>' + sat(rows.length ? rows : lengkap) + '</i></b></div><div><small>Tonase</small><b>' + num(total(rows, LOK_M.kg.get) / 1000, 3) + ' <i>ton</i></b></div><div><small>Rupiah</small><b>' + rupiahRingkas(total(rows, LOK_M.rp.get)) + '</b></div><div><small>Kejadian</small><b>' + num(rows.length) + '</b></div></div>'
-    + '<ul class="lok__catatan">' + catatan.map(function(x){ return '<li>' + x + '</li>'; }).join('') + '</ul>'
+    + '<div class="lok__angka"><div><small>Qty</small><b>' + num(total(rows, LOK_M.q.get)) + ' <i>' + sat(rows.length ? rows : lengkap) + '</i></b>' + geser('q') + '</div><div><small>Tonase</small><b>' + num(total(rows, LOK_M.kg.get) / 1000, 3) + ' <i>ton</i></b>' + geser('kg') + '</div><div><small>Rupiah</small><b>' + rupiahRingkas(total(rows, LOK_M.rp.get)) + '</b>' + geser('rp') + '</div><div><small>Kejadian</small><b>' + num(rows.length) + '</b></div></div>'
     + '<h5>12 bulan terakhir</h5>' + batangBln
-    + (v ? '<div class="lok__tiga">' + barisLok('Defect', grupKunci(rows, kunciDefect), v) + barisLok('Handling', grupKunci(rows, function(r){ return r.kat; }), v) + barisLok('Item', grupKunci(rows, function(r){ return r.item; }), v) + '</div>' : '')
-    + (baru.length ? '<h5>Temuan terbaru</h5><ul class="lok__baru">' + baru.map(function(r){ return '<li><b>' + esc(String(r.tgl).slice(0, 10).split('-').reverse().join('/')) + '</b> ' + esc(r.item) + ', ' + esc(r.defect) + ', <b>' + tigaLok([r]) + '</b></li>'; }).join('') + '</ul>' : '')
-    + '<button type="button" class="lok__saring" aria-pressed="' + tersaring + '" ' + kunciLok('saring', [area.area]) + '>' + (tersaring ? 'Hapus saringan Area ' : 'Saring seluruh dashboard ke Area ') + esc(area.area) + '</button></section>';
+    + (v ? '<div class="lok__tiga">' + tabelPeringkat('Defect', rows, kunciDefect, 4) + tabelPeringkat('Handling', rows, function(r){ return r.kat; }, 4) + tabelPeringkat('Item', rows, function(r){ return r.item; }, 4) + '</div>' : '')
+    + '<button type="button" class="lok__saring" aria-pressed="' + tersaring + '" ' + kunciLok('saring', [area.area]) + '>' + (tersaring ? 'Hapus saringan Area ' : 'Saring Area ') + esc(area.area) + '</button></section>';
 }
 document.addEventListener('click', function(e){
   var t = e.target.closest && e.target.closest('[data-lok]'); if (!t) return;
@@ -2118,7 +2088,6 @@ function dashboardUtama(rows, years, banyakTahun){
   return '<div class="utama">' + blokKPI(rows, banyakTahun)
     + kartuArea(rows)
     + trenArea(rows)
-    + blokSorotan(rows, banyakTahun)
     + '<div class="grid grid--2">'
     +   kartu('Pareto Jenis Defect', '', paretoDefect(rows), LEGENDA_PARETO(rows))
     +   kartu('Pareto Jenis Handling', '', paretoKolom(rows, 'kat'), LEGENDA_PARETO(rows))
@@ -2444,8 +2413,7 @@ function daftarLompat(daftar){
 
 function kartu(judul, keterangan, isi, legend){
   return '<div class="card">'
-       +   '<div class="card__head"><h3 class="card__title">' + judul + '</h3>' + (legend || '') + '</div>'
-       +   (keterangan ? '<div class="card__cap">' + keterangan + '</div>' : '<div class="card__cap"></div>')
+       +   '<div class="card__head"><h3 class="card__title"' + (keterangan ? ' title="' + esc(keterangan.replace(/<[^>]+>/g, '')) + '"' : '') + '>' + judul + '</h3>' + (legend || '') + '</div>'
        +   '<div class="card__body">' + isi + '</div>'
        + '</div>';
 }
@@ -2555,7 +2523,7 @@ function kartuKPI(tanda, warna, label, nilai, satuan, catatan, deret, delta){
        +   '<div class="kpi__top"><span class="kpi__label">' + label + '</span>'
        +     '</div>'
        +   '<div class="kpi__value">' + nilai + (satuan ? '<small>' + satuan + '</small>' : '') + '</div>'
-       +   '<div class="kpi__foot"><span class="kpi__note">' + catatan + '</span>' + (delta ? '<span class="kpi__delta">' + delta + '</span>' : '') + '</div>'
+       +   '<div class="kpi__foot">' + (catatan ? '<span class="kpi__note">' + catatan + '</span>' : '') + (delta ? '<span class="kpi__delta">' + delta + '</span>' : '') + '</div>'
        +   (deret ? '<div class="kpi__spark">' + sparkline(deret, warna) + '</div>' : '')
        + '</div>';
 }
@@ -2589,10 +2557,10 @@ function blokKPI(rows, banyakTahun){
         num(rows.length) + ' kejadian', mq.vals, deltaBulan(rows, function(r){ return r.qty; }))
     + dua
     + kartuKPI('&#9670;', '#A9762A', 'Tonase', '<span id="tigaTon">' + num(kg / 1000, 3) + ' ton</span>', '',
-        'Rata-rata ' + num(kg / (rows.length || 1), 1) + ' kg/kejadian', mk.vals,
+        '', mk.vals,
         deltaBulan(rows, function(r){ return r.kg; }))
     + kartuKPI('Rp', '#4F6F52', 'Rupiah Kerugian', '<span id="tigaRp">' + (SATU_LAYAR ? rupiahRingkas(rp) : rupiah(rp)) + '</span>', '',
-        (q ? rupiah(rp / q) : 'Rp 0') + ' per ' + sat(), mr.vals, deltaBulan(rows, function(r){ return r.rp; }))
+        '', mr.vals, deltaBulan(rows, function(r){ return r.rp; }))
     + (dua ? '' : kartuKPI('&#9201;', '#5B6470', 'Rata-rata Harian', num(q / nHari, 1), ' ' + sat(),
         nHari + ' hari ada temuan', null,
         '<span class="delta delta--flat">' + num(q / nHari * 30) + ' /bln</span>'));
@@ -2602,7 +2570,7 @@ function blokKPI(rows, banyakTahun){
     var qk = total(rows.filter(function(r){ return r.thn === kini; }), function(r){ return r.qty; });
     var ql = total(rows.filter(function(r){ return r.thn === lalu; }), function(r){ return r.qty; });
     html += kartuKPI('&#8646;', '#6B7C8C', kini + ' vs ' + lalu, num(qk), ' ' + sat(),
-              'Tahun ' + lalu + ': ' + num(ql) + ' ' + sat(), null, pillDelta(qk, ql));
+              lalu + ': ' + num(ql) + ' ' + sat(), null, pillDelta(qk, ql));
   }
 
   return html + '</div>';
@@ -2791,10 +2759,6 @@ function kartuAntarSite(rows){
       +   '<div class="blist__val">' + M().fmt(p.v) + '</div>'
       +   '<div class="blist__track"><div class="blist__fill" style="width:'
       +     Math.max(2, p.v / maks * 100).toFixed(1) + '%"></div></div>'
-      +   '<div style="grid-column:1/3;color:var(--muted);font-size:12px">'
-      +     num(p.n) + ' laporan'
-      +     (p.nHari ? ' \u00b7 rata-rata ' + num(p.hari / p.nHari, 1) + ' hari di jalan' : '')
-      +   '</div>'
       + '</div>';
   }).join('') + '</div>';
 
@@ -2966,7 +2930,8 @@ function exportCSV(){
 function teksRingkasan(){
   var bersih = function(el){ return el ? el.textContent.replace(/\s+/g, ' ').trim() : ''; };
   var kpi = [].map.call(document.querySelectorAll('#content .kpi'), function(k){ var d = bersih(k.querySelector('.delta')); return '\u2022 ' + bersih(k.querySelector('.kpi__label')) + ': *' + bersih(k.querySelector('.kpi__value')) + '*' + (/%/.test(d) ? ' (' + d + ')' : ''); });
-  var catatan = [].map.call(document.querySelectorAll('#content .insight li'), function(x){ return '- ' + bersih(x); });
+  var wadah = document.createElement('div'); wadah.innerHTML = blokSorotan(terpilih(), (RAW.years || []).length > 1);
+  var catatan = [].map.call(wadah.querySelectorAll('.insight li'), function(x){ return '- ' + bersih(x); });
   var saring = Object.keys(FILTER).filter(function(d){ return Object.keys(FILTER[d]).length; }).map(function(d){ return DIMS.filter(function(x){ return x.key === d; })[0].label + ': ' + Object.keys(FILTER[d]).map(function(v){ return labelNilai(d, v); }).join(', '); });
   return ['*RINGKASAN REJECT*', (PLANT !== 'semua' ? PLANT : daftarPlant().length === 1 ? daftarPlant()[0] : 'Semua Plant') + (PRODUK ? ', ' + PRODUK : ''), document.getElementById('scope').textContent].concat(saring, [''], kpi, catatan.length ? ['', '*Catatan*'] : [], catatan).join('\n');
 }
@@ -3218,8 +3183,7 @@ body:not(.satu-layar) .utama .donut{gap:12px}
 .lok__rinci header{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:0 8px;align-items:center}.lok__rinci header small{grid-row:2;color:var(--muted);font-size:12.5px}.lok__rinci header button{grid-row:1/3;grid-column:2}
 .lok__angka{display:grid;grid-template-columns:repeat(4,auto);justify-content:space-between;gap:8px 12px;margin-top:10px}.lok__angka small{display:block;font-size:12px;color:var(--muted)}.lok__angka b{font-size:16px;white-space:nowrap}.lok__angka i{font-size:12px;font-weight:500;font-style:normal;color:var(--muted)}
 @media screen and (max-width:350px){.lok__angka{grid-template-columns:1fr 1fr}.lok .area{padding-left:6px;padding-right:4px;gap:0 6px}.lok .area em{letter-spacing:-.02em}}
-.lok__catatan,.lok__baru{margin:10px 0 0;padding:0;list-style:none;font-size:13px;line-height:1.5}.lok__baru{margin:0}.lok__baru li{padding:4px 0;border-top:1px solid var(--line)}.lok__naik{color:#a3261b}.lok__turun{color:#2f6b34}
-.lok__baris small{grid-column:1/3;font-size:12px;color:var(--muted)}.area .area__rp{all:unset;font-weight:600}
+.area .area__rp{all:unset;font-weight:600}
 .lok__bln{display:grid;grid-template-columns:auto;grid-auto-flow:column;grid-auto-columns:minmax(0,1fr);gap:2px}
 .lok__sumbu,.lok__bln button{display:grid;grid-template-rows:66px 66px 66px 20px;gap:8px}
 .lok__sumbu{padding-right:6px}.lok__sumbu span{align-self:end;font-size:11px;line-height:1.25;color:var(--muted)}.lok__sumbu b{display:block;font-size:12px;color:#15211f}
@@ -3227,12 +3191,12 @@ body:not(.satu-layar) .utama .donut{gap:12px}
 .pita{display:grid;grid-template-rows:15px minmax(0,1fr);justify-items:center;align-items:end;min-width:0;border-bottom:1px solid var(--line)}.pita small{font-size:11px;letter-spacing:-.02em;white-space:nowrap;color:#33453f}.pita i{width:min(72%,30px);min-height:1px;border-radius:3px 3px 0 0;background:#213a37}
 .pita--kg i{background:#7f9691}.pita--rp i{background:#a9762a}.lok__nama{font-size:11px;letter-spacing:-.03em}
 .lok__bln button:hover{background:#e9efed}.lok__bln [aria-pressed=true]{background:#f3e7d3;color:#15211f;font-weight:700}
-.lok__tiga{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:0 16px}.lok__baris>div{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:2px 8px;padding:3px 0;font-size:13px}.lok__baris span{overflow-wrap:anywhere}.lok__baris i{grid-column:1/3;height:5px;border-radius:3px;background:#e4e9e7}.lok__baris u{display:block;height:100%;border-radius:3px;background:#8C3B34}
+.lok__tiga{display:grid;grid-template-columns:repeat(auto-fit,minmax(min(100%,270px),1fr));gap:12px 16px;margin-top:12px;align-items:start}.kpis>.kpi:not(:first-child) .kpi__banding{display:none}.lok .lok__tiga :is(th,td){padding:6px 6px;font-size:13px;background:none!important;box-shadow:none}.lok .lok__tiga :is(th,td):first-child{padding-left:0;max-width:none}.lok .lok__tiga :is(th,td):last-child{padding-right:0}.lok__angka .delta{display:block;margin-top:2px}.lok__rinci header .kpi__banding{grid-row:1/3;grid-column:2}
 .lok__saring{width:100%;min-height:44px;margin-top:12px;border:1px solid #213a37;border-radius:10px;background:#fff;color:#213a37;font:600 13.5px var(--font);cursor:pointer}.lok__saring[aria-pressed=true]{background:#213a37;color:#fff}
 .lok :focus-visible{outline:3px solid #a9762a;outline-offset:1px}
 @media screen and (min-width:1000px){.lok{grid-template-columns:minmax(0,1fr) minmax(0,1.35fr);align-items:start}.lok .area__grid{grid-template-columns:repeat(auto-fit,minmax(190px,1fr))}}
 @media screen and (min-width:1000px){.lok__peta{position:sticky;top:120px}}
-@media screen and (max-width:720px){.lok__baris:last-child{grid-column:1/-1}}
+
 @media print{.lok__saring,.lok__alat span{display:none}}
 /* tren per kelompok */
 .tren{display:grid;gap:8px}.tren__grafik{min-width:0}.tren__tabel{max-height:290px;overflow:auto}

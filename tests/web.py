@@ -288,7 +288,7 @@ with sync_playwright() as p:
     dash = pg.frame_locator('#dash')
     expect(dash.locator('#rowinfo')).to_have_text('3 dari 3 baris')
     expect(dash.locator('#tigaQty')).to_have_text('6')  # batang: 3 (data lama) + 2 + 1
-    expect(dash.locator('#content')).to_contain_text('Catatan Temuan')
+    expect(dash.locator('#content')).to_contain_text('Reject per Lokasi')
     expect(dash.locator('#content')).to_contain_text('Reject per Lokasi')
     assert pg.evaluate('document.documentElement.scrollWidth') <= 390
     assert dash.locator('body').evaluate('b => b.scrollWidth <= innerWidth + 1'), 'dashboard melebar di HP'
@@ -734,7 +734,7 @@ with sync_playwright() as p:
                 tab(p8, 'Dashboard')
                 expect(p8.frame_locator('#dash').locator('#content')).to_contain_text('Reject per Lokasi')
                 if peran == 'SPV QA':
-                    for judul in ('Tren Kerusakan per Defect', 'Pareto Defect Produksi', 'Perlu perhatian', 'Tren per Plant', 'Tren per Area'):
+                    for judul in ('Tren Kerusakan per Defect', 'Pareto Defect Produksi', 'Tren per Plant', 'Tren per Area'):
                         expect(p8.frame_locator('#dash').locator('#content')).to_contain_text(judul)
                 if peran == 'Manager':
                     expect(p8.frame_locator('#dash').locator('.antar')).to_contain_text('Pareto Plant Pengirim')

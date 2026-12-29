@@ -67,8 +67,8 @@ with sync_playwright() as p:
     # area = huruf depan rak
     for rak, area in (('A1-B1', 'A'), ('b2', 'B'), ('CONTOH Rak CBT A-01', 'A'), ('Rak C-03', 'C'), ('LA D1', 'D'), ('LA-01', 'L'), ('12-3', ''), ('', '')):
         assert ev('r=>areaRak(r)', rak) == area, rak
-    for judul in ('Reject per Lokasi', 'Temuan terbaru', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling', 'Jenis handling terbanyak',
-                  'Pareto Plant Pengirim', 'Antar Site: Pareto Jenis Defect', 'Rute Kirim', 'pengirim tertinggi'):
+    for judul in ('Reject per Lokasi', 'Item Kerugian', 'Per Defect', 'Pareto Jenis Defect', 'Pareto Jenis Handling',
+                  'Pareto Plant Pengirim', 'Antar Site: Pareto Jenis Defect', 'Rute Kirim'):
         expect(pg.locator('#content')).to_contain_text(judul)
     assert ev("pengirimAntar(barisAntar(terpilih()),r=>r.qty).reduce((n,x)=>n+x.v,0)") == ev("total(terpilih().filter(r=>r.asal==='Antar Site'),r=>r.qty)") > 0
     # garis kumulatif memakai seluruh data, bukan hanya batang yang tampil
@@ -84,10 +84,14 @@ with sync_playwright() as p:
     pg.locator('.lok__bulan').click()
     # qty, tonase, dan rupiah tampil bersama tanpa tombol pilih
     expect(pg.locator('.lok .seg')).to_have_count(0)
-    for bagian in ('.area[aria-pressed=true]', '.lok__angka', '.lok__baris >> nth=0', '.lok__baru'):
+    for bagian in ('.area[aria-pressed=true]', '.lok__angka'):
         isi = pg.locator(bagian).first.inner_text()
         assert 'ton' in isi.lower() and 'Rp' in isi, (bagian, isi)
     assert pg.locator('.lok__bln button').last.locator('.pita').count() == 3
+    # dashboard tanpa kalimat: catatan hanya ikut di pesan Bagikan
+    expect(pg.locator('#content .insight, #content .utama .card__cap')).to_have_count(0)
+    expect(pg.locator('.lok__tiga table')).to_have_count(3)
+    assert '*Catatan*' in ev('teksRingkasan()') and 'Bulan tertinggi' in ev('teksRingkasan()')
     assert 'Nilai' not in pg.locator('body').inner_text()
     # Tampilan HP: tidak melebar, angka utama di layar pertama, tabel bisa dibuka
     hp = b.new_page(viewport={'width': 360, 'height': 640}, has_touch=True, is_mobile=True)
