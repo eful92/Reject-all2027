@@ -4,8 +4,8 @@ import { useHp } from '../layar';
 import { useDeferredValue, useEffect, useMemo, useRef, useState } from 'react';
 import { backup, db, getPhoto, restore, type LocalRec } from '../db';
 import { unduhExcel } from '../excel';
-import { areaRak, kelola, barisSheet, fmt, produk, SHEET, toCsv, uomRec, type User } from '../domain';
-import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, type Saring } from '../kolom';
+import { areaRak, kelola, fmt, produk, toCsv, uomRec, type User } from '../domain';
+import { banding, keTsv, KOLOM, kolom, lolos, nilaiBaris, ringkasan, RINGKAS, tampil, type Saring } from '../kolom';
 import Tabel, { type Urut } from './Tabel';
 import { api, ONLINE_MODE, importLocal } from '../sync';
 import { hapusDummy, isDummy, isiDummy } from '../dummy';
@@ -96,7 +96,7 @@ export default function Data({ records, user, onChanged, onInput }: Props) {
   return (
     <section id="p1" className={records.length ? undefined : 'kosong'}>
       <p id="sum">{fmt(list.length)} temuan{user.peran === 'SPV' ? ' di ' + user.plant : ''}</p>
-      <input id="q" type="search" placeholder="Cari item, Box ID, article number" aria-label="Cari temuan" value={text} onChange={e => setText(e.target.value)} />
+      <input id="q" type="search" placeholder="Cari item, defect, PIC" aria-label="Cari temuan" value={text} onChange={e => setText(e.target.value)} />
       {hp && !!records.length && <>
         <button type="button" className="tombolsaring" aria-expanded={panel} aria-controls="panelsaring" aria-label={`Filter${jumlahSaring ? `, ${jumlahSaring} aktif` : ''}`} onClick={() => setPanel(!panel)}>
           <svg viewBox="0 0 24 24" aria-hidden="true"><path d="M4 7h16M7 12h10M10 17h4" /></svg>{!!jumlahSaring && <i>{jumlahSaring}</i>}
@@ -239,6 +239,9 @@ export function usePhoto(r: LocalRec) {
 }
 
 /** Rincian satu baris: semua kolom sheet, foto, dan tindakan sesuai peran. */
+/** Nama kolom di rincian: istilah sheet diganti bahasa sehari-hari; kosong = sudah tampil di atas. */
+const LABEL: Record<string, string> = { Timestamp: 'Dicatat', Week: 'Minggu', Uom: 'Satuan', 'category defect': 'Handling', 'Jenis defect': 'Jenis defect', 'Asal reject': 'Asal reject', 'Box Id': 'Box ID', Article: 'Nomor article', ID_Temuan: 'ID temuan', 'Nomor Tumpak': 'Nomor tumpak', 'Gambar Pipa Reject': '', 'Nama Item': '', Area: '' };
+
 function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onChanged: () => void; tutup: () => void }) {
   const [ref, foto] = usePhoto(r);
   return (
@@ -248,7 +251,7 @@ function Rincian({ r, user, onChanged, tutup }: { r: LocalRec; user: User; onCha
       {(user.peran === 'SPV' || kelola(user) || (user.peran === 'PIC' && r.oleh === user.nama && Date.now() - r.id < 864e5)) && <Aksi r={r} user={user} onChanged={onChanged} />}
       <div className="ringkas"><div><small>Qty</small><b>{fmt(+r.qty)} {uomRec(r)}</b></div><div><small>Tanggal</small><b>{new Date(r.tgl + 'T00:00').toLocaleDateString('id-ID', { day: 'numeric', month: 'short' })}</b></div><div><small>{areaRak(r.rak) ? 'Area' : 'Asal'}</small><b>{areaRak(r.rak) || r.asal}</b></div></div>
       <div ref={ref}>{foto ? <img src={foto} alt="Bukti temuan" /> : <p>{r.hasFoto ? 'Foto belum termuat.' : 'Tidak ada foto.'}</p>}</div>
-      <dl>{barisSheet(r).map((v, i) => (v ? <div key={SHEET[i]}><dt>{SHEET[i]}</dt><dd>{v}</dd></div> : null))}</dl>
+      <dl>{nilaiBaris(r).map((v, i) => { const k = KOLOM[i], nama = LABEL[k.id] ?? k.judul; return v && v !== '0' && nama ? <div key={k.id}><dt>{nama}</dt><dd>{tampil(k, v)}</dd></div> : null; })}</dl>
       {(r.log || []).map((x, i) => <p key={i}>{x}</p>)}
     </dialog>
   );

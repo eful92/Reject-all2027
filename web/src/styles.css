@@ -907,3 +907,7 @@ body:has(.masuk)::after{content:none}
 }
 #p2:has(.periksa) .simpan{display:none}
 @media(min-width:900px){#p2 .simpan #save{flex:none;padding:0 28px}#p2 .tr .kolom{min-width:0}#p2 .tr .pilihan{flex-wrap:wrap}#p2 .tr:has(.kolom){align-items:start}}
+.pilih.pilih>input{box-sizing:border-box;flex:none;width:calc(100% - 24px);margin:8px 12px}
+.appsheet .duo label.cam{gap:6px;padding:0 6px}.appsheet .duo label.cam .ikon{flex:none;width:18px}
+@media(min-width:900px){#toast{top:auto;bottom:24px}}
+@media(max-width:899px){#toast{top:calc(env(safe-area-inset-top,0px) + 4px);padding:10px 14px}}
