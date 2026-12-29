@@ -10,7 +10,7 @@ const PETUNJUK = [
   'Isi atau ubah tab lain, simpan, lalu upload lagi di Setting → Update massal. File ini juga bisa diunggah ke Google Drive dan dibuka sebagai Google Sheet.',
   'Jangan mengubah nama tab dan judul kolom di baris pertama. Urutan kolom boleh berubah.',
   'Jenis_item: Kelompok diisi Pipa Standart, Pipa Project, atau Fitting (kosong = berdiri sendiri di form). Satuan diisi BTG atau BX.',
-  'Master: satu baris per item. Kolom Plant kosong = semua plant; beberapa plant dipisah koma. BERAT dalam kg per batang/box, HARGA dalam rupiah.',
+  'Master: satu baris per item. Item berlaku untuk semua plant yang jenis itemnya aktif. BERAT dalam kg per batang/box, HARGA dalam rupiah.',
   'Jenis_defect: Asal Reject diisi Produksi, Warehouse, atau Antar Site. jenis_Fisik diisi Pipa, Fitting, atau Semua.',
   'Kategori_defect: jenis handling. Berlaku untuk diisi nama jenis item atau Semua.',
   'Rak: huruf depan kode rak menjadi area di dashboard. Contoh A1-B1 masuk Area A.',
@@ -23,7 +23,7 @@ export const ringkasJumlah = (j: Record<string, number>) => Object.entries(j).fi
 const TANYA: [string, string][] = [
   ['Ganti harga atau berat', 'Tab Master, ubah kolom HARGA atau BERAT di baris itemnya.'],
   ['Tambah item baru', 'Tab Master, tambah baris di paling bawah. Boleh copy-paste ribuan baris.'],
-  ['Item hanya untuk satu plant', 'Tab Master, isi kolom Plant. Kalau kosong, berlaku untuk semua plant.'],
+  ['Item untuk plant tertentu saja', 'Atur di menu Jenis item: matikan jenis yang tidak ada di plant itu. Daftar item cukup satu untuk semua plant.'],
   ['Ganti daftar rak atau coretan', 'Tab Rak atau Coretan. Isi lengkap, karena daftar lama plant itu diganti seluruhnya.'],
   ['Hapus item', 'Tidak lewat Excel. Hapus di menu Item, supaya tidak ada yang terhapus tanpa sengaja.'],
 ];
@@ -59,7 +59,7 @@ export default function MasterExcel({ master, onTerapkan, awal }: { master: Mast
     <div className="card semuamaster">
       <ol className="langkah3">
         <li><div><b>Unduh file Excel</b><p>Isinya semua master yang sekarang dipakai.</p><button type="button" className="add" onClick={unduh}>Unduh Excel</button></div></li>
-        <li><div><b>Ubah di Excel, lalu simpan</b><p>Boleh juga memakai file sendiri. Yang wajib ada hanya kolom nama item; jenis, sub kategori, article, berat, harga, dan plant dibaca kalau ada.</p>
+        <li><div><b>Ubah di Excel, lalu simpan</b><p>Boleh juga memakai file sendiri. Yang wajib ada hanya kolom nama item; jenis, sub kategori, article, berat, dan harga dibaca kalau ada. Item berlaku untuk semua plant.</p>
           <details><summary>Mau mengubah apa?</summary><dl>{TANYA.map(([a, b]) => <div key={a}><dt>{a}</dt><dd>{b}</dd></div>)}</dl></details></div></li>
         <li><div><b>Upload file yang sudah diubah</b><p>Belum langsung disimpan. Anda bisa memeriksa perubahannya dulu.</p>
           <label className="unggah">Pilih file Excel atau CSV<input type="file" accept=".xlsx,.xls,.csv,application/vnd.openxmlformats-officedocument.spreadsheetml.sheet,application/vnd.ms-excel,text/csv" aria-label="Import semua master" onChange={e => { impor(e.target.files?.[0]); e.target.value = ''; }} /></label>

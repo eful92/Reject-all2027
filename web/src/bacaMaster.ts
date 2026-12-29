@@ -1,5 +1,5 @@
 /* Membaca file master buatan siapa pun: judul kolom boleh beda, tidak harus di baris pertama, jenis dan sub baru dibuatkan. Murni. */
-import { lines, plantList, type Master } from './domain';
+import { lines, type Master } from './domain';
 import { daftarJenis, ejaanSub, JENIS_BAWAAN, keTab, subJenis, TAB } from '../../server/src/master.js';
 
 type Lembar = Record<string, unknown[][]>;
@@ -16,7 +16,6 @@ const JUDUL: Record<string, string[]> = {
   artikel: ['article', 'articlenumber', 'nomorarticle', 'noarticle', 'artikel', 'kodeitem', 'itemcode', 'itemnumber', 'kodebarang', 'sku', 'kode'],
   berat: ['berat', 'beratkg', 'weight', 'beratbtg', 'beratperbtg', 'beratsatuan', 'kg'],
   harga: ['harga', 'hargarp', 'price', 'hargasatuan', 'hargabtg', 'hargaperbtg'],
-  plant: ['plant', 'lokasiplant', 'site', 'lokasi'],
 };
 const JUDUL_TAB = Object.fromEntries(Object.keys(TAB).filter(t => t !== 'Master').map(t => [kode(t), t])) as Record<string, keyof typeof TAB>;
 
@@ -42,17 +41,8 @@ export function angkaBebas(v: unknown, ribuan: boolean) {
   else t = t.replace(',', '.');
   return /^\d+(\.\d+)?$/.test(t) ? String(+t) : '';
 }
-/** "LA", "CBT", "Cibitung" -> nama plant lengkap. */
-function cariPlant(plants: string[], v: string) {
-  const x = v.toLowerCase().replace(/^plant\s+/, '');
-  return plants.find(p => {
-    const n = p.toLowerCase().replace(/^plant\s+/, '');
-    return n === x || (n.includes(' ') && n.split(' ').map(y => y[0]).join('') === x) || (x.length === 3 && n[0] + n.slice(1).replace(/[aiueo]/g, '').slice(0, 2) === x);
-  });
-}
-
 export function rapikanMaster(lembar: Lembar, master: Master, jenisKosong = ''): Bacaan {
-  const plants = plantList(master), catatan: string[] = [], hasil: Lembar = {};
+  const catatan: string[] = [], hasil: Lembar = {};
   const jenis = new Map<string, string[]>(daftarJenis(master).map(r => [r[0].toLowerCase(), [...r]]));
   const isi: unknown[][] = [], judulTerbaca: string[] = [];
   let tanpaJenis = 0;
@@ -95,8 +85,7 @@ export function rapikanMaster(lembar: Lembar, master: Master, jenisKosong = ''):
       if (cocok) sub = cocok;
       else if (sub && (jenis.has(sub.toLowerCase()) || ['pipa', 'fitting', '-'].includes(sub.toLowerCase()) || lines(master.jenisItem).some(l => sama(l.split('|')[1] || '', sub)) || ada[0] === 'Kelox')) sub = ''; // hanya mengulang nama kelompok
       else if (sub) (subBaru.get(ada[0]) ?? subBaru.set(ada[0], new Set()).get(ada[0])!).add(sub);
-      const p = rapi(ambil(r, 'plant'));
-      isi.push([ada[0], sub, rapi(ambil(r, 'artikel')), item, angkaBebas(ambil(r, 'berat'), false), angkaBebas(ambil(r, 'harga'), true), p.split(/[,;/]/).map(x => cariPlant(plants, x.trim()) || x.trim()).filter(Boolean).join(', ')]);
+      isi.push([ada[0], sub, rapi(ambil(r, 'artikel')), item, angkaBebas(ambil(r, 'berat'), false), angkaBebas(ambil(r, 'harga'), true)]);
     }
     if (!Object.keys(h.letak).includes('harga')) catatan.push('Kolom harga tidak ada, jadi harga tidak diubah.');
   }

@@ -228,7 +228,7 @@ test('foto di Google Drive lewat Apps Script', async t => {
   const polos = Object.fromEntries(Object.entries(tab).map(([k, v]) => [k, v.map(r => r.map(x => (typeof x === 'string' ? x.replace(/^'/, '') : x)))])); // Sheets asli menyembunyikan tanda petik
   const h = gabungMaster(m, polos);
   assert.deepEqual(h.master.plant['Plant Cibitung'].item.split('\n').sort(), m.plant['Plant Cibitung'].item.split('\n').sort());
-  assert.deepEqual([h.master.plant['Plant Lemah Abang'].item, h.master.plant['Plant Cibitung'].rak, h.master.defect, h.master.kategori, h.salah], ['Pipa Standart|=Pipa||1000|5', 'Z9', m.defect, m.kategori, []]);
+  assert.deepEqual([h.master.plant['Plant Lemah Abang'].item, h.master.plant['Plant Cibitung'].rak, h.master.defect, h.master.kategori, h.salah], ['Fitting|Elbow|0012|2500|0.5|Fittng Lokal\nPipa Standart|=Pipa||1000|5', 'Z9', m.defect, m.kategori, []]);
   const cek = tanya({ kunci, aksi: 'cek' });
   assert.deepEqual([cek.versi, cek.url.startsWith('https://docs.google.com/')], [2, true]);
   // file di luar folder foto dan kunci salah ditolak
@@ -415,10 +415,10 @@ test('gabungMaster: tab menang, plant, jenis baru, sel dan tab kosong', () => {
     Rak: [['Plant', 'Kode rak'], ['A', 'A1-B1'], ['A', 'A1-B1'], ['Entah', 'X']], Coretan: [['Plant', 'Warna'], ['', 'Merah']],
   });
   const a = h.master.plant['Plant A'], b = h.master.plant['Plant B'];
-  assert.deepEqual(a.item.split('\n'), ['Fitting|Hanya di aplikasi|Z|1|1', 'Pipa Standart|Pipa X||1000|6.5', 'Conduit|C1|||']);
-  assert.deepEqual(b.item.split('\n'), ['Pipa Standart|Pipa X|||6.5', 'Fitting|Elbow|0012|2500||Fittng Lokal', 'Conduit|C1|||']);
+  assert.deepEqual(a.item.split('\n'), ['Fitting|Hanya di aplikasi|Z|1|1', 'Pipa Standart|Pipa X||1000|6.5', 'Fitting|Elbow|0012|2500||Fittng Lokal', 'Conduit|C1|||', 'Fitting|Z1|||']);
+  assert.deepEqual(b.item.split('\n'), ['Pipa Standart|Pipa X|||6.5', 'Fitting|Elbow|0012|2500||Fittng Lokal', 'Conduit|C1|||', 'Fitting|Z1|||']);
   assert.deepEqual([h.master.jenisItem.split('\n').slice(2), b.jenis, a.rak, b.rak, a.warna, b.warna], [['Conduit|Pipa Project|BTG', 'Valve||BX'], ['Fitting', 'Conduit', 'Valve'], 'A1-B1', undefined, 'Merah', 'Merah']);
-  assert.deepEqual([h.master.defect, h.salah.length, h.berubah, h.jumlah.Master], ['Produksi|Retak|Pipa', 3, true, 3]);
+  assert.deepEqual([h.master.defect, h.salah.length, h.berubah, h.jumlah.Master], ['Produksi|Retak|Pipa', 2, true, 4]);
   const lagi = gabungMaster(h.master, { Master: [kepala, ['Pipa Standart', '', '', 'Pipa X', 6.5, '', '']] }, h.nama);
   assert.deepEqual(lagi.master.plant['Plant B'].item, 'Pipa Standart|Pipa X|||6.5'); // Elbow dan C1 dihapus dari sheet
   const kosong = gabungMaster(lagi.master, {}, lagi.nama);

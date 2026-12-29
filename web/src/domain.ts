@@ -232,6 +232,18 @@ export function defaultMaster(): Master {
 /** Pipa Retail tidak ada: itu Pipa Standart. */
 export const namaJenis = (j: string) => (j === 'Pipa Retail' ? 'Pipa Standart' : j);
 /** Melengkapi master lama dengan nilai yang ditambahkan versi-versi sebelumnya. */
+/** Item cukup diisi sekali: semua plant memakai daftar yang sama, dan yang tampil mengikuti jenis yang aktif di plant itu. */
+export function samakanItem<T extends Pick<Master, 'plant'>>(m: T): T {
+  const teks = Object.values(m.plant).map(d => d.item || '');
+  if (teks.every(x => x === teks[0])) return m;
+  const per = new Map<string, string[]>();
+  for (const l of teks.flatMap(x => lines(x))) {
+    const v = cols(l), k = (v[1] || '').toLowerCase(), ada = per.get(k);
+    if (!ada) per.set(k, v); else for (let i = 0; i < v.length; i++) ada[i] ||= v[i]; // harga atau berat yang kosong dilengkapi dari plant lain
+  }
+  const item = [...per.values()].map(v => v.map(x => x || '').join('|')).join('\n');
+  return { ...m, plant: Object.fromEntries(Object.entries(m.plant).map(([p, d]) => [p, { ...d, item }])) };
+}
 export function normalizeMaster(input: Master): Master {
   const m: Master = structuredClone(input);
   m.jenisItem ??= JENIS_BAWAAN;
@@ -265,5 +277,5 @@ export function normalizeMaster(input: Master): Master {
     m.qa = 1;
     if (!users(m).some(u => u.peran === 'SPV QA')) m.users += `\nSPV QA|SPV QA|${P[0]}`;
   }
-  return m;
+  return samakanItem(m);
 }

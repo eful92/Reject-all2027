@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { jenisBawaan, KELOMPOK, lines, type Master } from '../domain';
 import { daftarJenis, ejaanSub, subJenis } from '../../../server/src/master.js';
 
-const barisItem = (m: Master, jenis: string) => Object.values(m.plant).reduce((n, d) => n + lines(d.item).filter(x => x.split('|')[0].trim() === jenis).length, 0);
+const barisItem = (m: Master, jenis: string) => lines(Object.values(m.plant)[0]?.item).filter(x => x.split('|')[0].trim() === jenis).length; // satu daftar untuk semua plant
 
 /** Daftar jenis item: aktifkan per plant, tambah, hapus. Temuan lama tidak ikut berubah. */
 export default function JenisItem({ master, plant, onUbah }: { master: Master; plant: string; onUbah: (m: Master) => void }) {

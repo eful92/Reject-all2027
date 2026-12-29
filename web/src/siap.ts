@@ -23,15 +23,17 @@ export function hapusContoh(m: Master): Master {
 export function cekSiap(m: Master, tanpaSandi: string[] = []): Kurang[] {
   const hasil: Kurang[] = [];
   const semua = users(m);
+  const item = asli(Object.values(m.plant)[0]?.item); // satu daftar untuk semua plant
+  if (!ITEM_BAWAAN.length && !item.length) hasil.push({ teks: 'Daftar item belum diimport', tab: TAB_SETTING.item });
+  else {
+    const n = item.filter(x => !x.split('|')[3]?.trim()).length;
+    if (n) hasil.push({ teks: `${n.toLocaleString('id-ID')} item belum ada harga`, tab: TAB_SETTING.item, opsional: true });
+    const isi = new Set(item.map(x => x.split('|')[0].trim())), tanpa = daftarJenis(m).map(r => r[0]).filter(j => !isi.has(j) && Object.values(m.plant).some(d => d.jenis?.includes(j)));
+    if (item.length && !ITEM_BAWAAN.length && tanpa.length) hasil.push({ teks: `Belum ada item untuk ${tanpa.join(', ')}, jadi belum muncul di form`, tab: TAB_SETTING.item, opsional: true });
+  }
   // plant tanpa PIC belum dipakai input, jadi tidak ditagih
   for (const p of plantList(m).filter(p => semua.some(u => u.peran === 'PIC' && u.plant === p))) {
     const d = m.plant[p];
-    const item = asli(d.item);
-    if (!ITEM_BAWAAN.length && !item.length) hasil.push({ teks: `${p}: daftar item belum diimport`, tab: TAB_SETTING.item, plant: p });
-    else if (item.length) {
-      const n = item.filter(x => !x.split('|')[3]?.trim()).length;
-      if (n) hasil.push({ teks: `${p}: ${n.toLocaleString('id-ID')} item belum ada harga`, tab: TAB_SETTING.item, plant: p, opsional: true });
-    }
     if (!asli(d.warna).length) hasil.push({ teks: `${p}: warna coretan belum diisi (wajib di form)`, tab: TAB_SETTING.warna, plant: p });
     if (!asli(d.rak).length) hasil.push({ teks: `${p}: rak belum diisi`, tab: TAB_SETTING.rak, plant: p, opsional: true });
   }
@@ -62,25 +64,14 @@ export function statusSetting(m: Master, tanpaSandi: string[] = []): Record<numb
   };
   const contohNama = semua.filter(u => /^Nama PIC\b/.test(u.nama)).length;
   const kurangUser = [contohNama && `${contohNama} nama masih contoh`, tanpaSandi.length && `${tanpaSandi.length} orang belum punya PIN atau sandi`].filter(Boolean).join(', ');
-  const defect = asli(m.defect).length;
+  const defect = asli(m.defect).length, item = asli(Object.values(m.plant)[0]?.item).length;
   return {
     0: { teks: `${daftarJenis(m).length} jenis`, beres: true },
     2: per(p => asli(m.plant[p].warna), 'warna'),
-    3: ITEM_BAWAAN.length ? { teks: `${n(ITEM_BAWAAN.length)} item bawaan`, beres: true } : per(p => asli(m.plant[p].item), 'item'),
+    3: ITEM_BAWAAN.length ? { teks: `${n(ITEM_BAWAAN.length)} item bawaan`, beres: true } : item ? { teks: `${n(item)} item untuk semua plant`, beres: true } : { teks: 'Belum diisi', beres: false },
     4: defect ? { teks: `${n(defect)} jenis defect`, beres: true } : { teks: 'Belum diisi', beres: false },
     5: kurangUser ? { teks: kurangUser, beres: false } : { teks: `${semua.length} orang`, beres: true },
     6: per(p => asli(m.plant[p].rak), 'rak', true),
     8: m.sheet?.length ? { teks: 'Tersambung', beres: true } : { teks: 'Belum tersambung', beres: false, opsional: true },
-  };
-}
-
-/** Item plant asal ditambahkan ke plant lain. Nama yang sama diperbarui, tidak digandakan. */
-export function salinItem(m: Master, dari: string): Master {
-  const nama = (x: string) => (x.split('|')[1] || '').trim().toLowerCase();
-  const sumber = lines(m.plant[dari].item);
-  const punya = new Set(sumber.map(nama));
-  return {
-    ...m,
-    plant: Object.fromEntries(Object.entries(m.plant).map(([p, d]) => [p, p === dari ? d : { ...d, item: [...lines(d.item).filter(x => !punya.has(nama(x))), ...sumber].join('\n') }])),
   };
 }

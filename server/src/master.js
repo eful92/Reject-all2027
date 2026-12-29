@@ -1,7 +1,7 @@
 // Susunan tab master, dipakai bersama oleh server (Google Sheet) dan aplikasi web (template Excel). Murni: tanpa database.
 export const TAB = {
   Jenis_item: ['Jenis item', 'Kelompok', 'Satuan', 'Sub kategori'],
-  Master: ['Jenis item', 'Category', 'Article', 'Nama Item', 'BERAT', 'HARGA', 'Plant'],
+  Master: ['Jenis item', 'Category', 'Article', 'Nama Item', 'BERAT', 'HARGA'],
   Jenis_defect: ['Jenis_cacat', 'Asal Reject', 'jenis_Fisik'],
   Kategori_defect: ['Category', 'Berlaku untuk'],
   Rak: ['Plant', 'Kode rak'],
@@ -57,7 +57,7 @@ export function keTab(master) {
   const perPlant = f => plants.flatMap(p => lines(master.plant[p][f]).filter(x => !contoh(x)).map(x => [p, x]));
   const isi = {
     Jenis_item: daftarJenis(master),
-    Master: [...item].map(([k, p]) => [...k.split('|').map((v, i) => (i === 4 ? angka(v.includes(',') ? v : v && +v ? String(+v) : v) : i === 5 ? angka(v) : v)), p.length === plants.length ? '' : p.join(', ')]),
+    Master: [...item.keys()].map(k => [...k.split('|').map((v, i) => (i === 4 ? angka(v.includes(',') ? v : v && +v ? String(+v) : v) : i === 5 ? angka(v) : v))]),
     Jenis_defect: lines(master.defect).filter(x => !contoh(x)).map(l => l.split('|').map(x => x.trim())).map(([asal, d = '', f]) => [d, asal, f || 'Semua']),
     Kategori_defect: lines(master.kategori).map(l => l.split('|').map(x => x.trim())).map(([c, j]) => [c, j || 'Semua']),
     Rak: perPlant('rak'),
@@ -117,18 +117,17 @@ export function gabungMaster(master, tab, ingatan = []) {
 
   // item
   const item = [], asing = new Set(); // asing: jenisnya sudah diganti nama atau dihapus di aplikasi
-  for (const [j, cat, art, nama, berat, harga, plant] of kolom(tab.Master, TAB.Master)) {
+  // item berlaku di semua plant; yang tampil di tiap plant mengikuti jenis yang aktif di sana
+  for (const [j, cat, art, nama, berat, harga] of kolom(tab.Master, TAB.Master)) {
     if (!nama) continue;
     const jn = cariJenis(j);
-    const untuk = semuaPlant(plant) ? plants : plant.split(/[,;]/).map(x => plants.find(p => plantSama(p, x)));
     if (!jn) { asing.add(nama.toLowerCase()); salah.push(`Master: jenis "${j}" belum ada di daftar jenis item (${nama})`); continue; }
-    if (untuk.some(p => !p)) { salah.push(`Master: plant "${plant}" tidak dikenal (${nama})`); continue; }
-    item.push({ untuk, isi: [jn, nama, art, harga, berat, cariSub(jn, cat)] });
+    item.push({ isi: [jn, nama, art, harga, berat, cariSub(jn, cat)] });
   }
   if (item.length) dipakai.push('Master');
   const hapus = new Set(item.length ? sebelumnya : []);
   const sidikItem = {};
-  for (const x of item) { const k = x.isi[1].toLowerCase(); sidikItem[k] = sidikTeks((sidikItem[k] || '') + JSON.stringify([x.untuk, x.isi])); }
+  for (const x of item) { const k = x.isi[1].toLowerCase(); sidikItem[k] = sidikTeks((sidikItem[k] || '') + JSON.stringify(x.isi)); }
   if (item.length) dasarBaru.item = sidikItem;
   /** Baris item di Sheet belum berubah sejak terakhir: isi aplikasi yang berlaku, termasuk bila sudah dihapus di sana. */
   const tetap = (k, p) => dasar.item?.[k] === sidikItem[k] && dasar.plants?.includes(p);
@@ -155,7 +154,7 @@ export function gabungMaster(master, tab, ingatan = []) {
     }
     if (item.length) {
       const lama = new Map(lines(d.item).map(x => [kunci(x), x.split('|').map(y => y.trim())]));
-      const baru = new Map(item.filter(x => x.untuk.includes(p) && !tetap(x.isi[1].toLowerCase(), p)).map(x => [x.isi[1].toLowerCase(), x.isi]));
+      const baru = new Map(item.filter(x => !tetap(x.isi[1].toLowerCase(), p)).map(x => [x.isi[1].toLowerCase(), x.isi]));
       const sendiri = lines(d.item).filter(x => !contoh(x) && !baru.has(kunci(x)) && !(hapus.has(kunci(x)) && !sidikItem[kunci(x)] && !(asing.has(kunci(x)) && kiniJenis.includes(x.split('|')[0].trim()))));
       d.item = [...sendiri, ...[...baru].map(([k, v]) => v.map((x, i) => x || (i === 5 && !subPer.get(v[0])?.length ? '' : lama.get(k)?.[i] || '')).join('|').replace(/\|$/, ''))].join('\n');
     }

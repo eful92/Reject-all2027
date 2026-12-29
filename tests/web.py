@@ -679,7 +679,7 @@ with sync_playwright() as p:
         expect(pj.locator('.semuamaster .laporan')).to_contain_text('sudah disimpan')
         isi = pj.evaluate('''() => new Promise(ok => { const r = indexedDB.open('reject'); r.onsuccess = () => { const q = r.result.transaction('kv').objectStore('kv').get('master'); q.onsuccess = () => ok(q.result.v ?? q.result); }; })''')
         assert 'Pipa Standart|PIPA AW 1/2 X 4M|8990001|12500|1.25|AW' in isi['plant']['Plant Cibitung']['item'], isi['plant']['Plant Cibitung']['item'][-300:]
-        assert 'PIPA AW 1/2' not in isi['plant']['Plant Lemah Abang']['item'] and 'PIPA D 4 X 4M||45000|5.8|D' in isi['plant']['Plant Lemah Abang']['item']
+        assert isi['plant']['Plant Lemah Abang']['item'] == isi['plant']['Plant Cibitung']['item'] == isi['plant']['Plant Ngoro']['item'] and 'PIPA D 4 X 4M||45000|5.8|D' in isi['plant']['Plant Lemah Abang']['item']
         # tanpa jenis: ditanya; tanpa kolom nama: pesannya menyebut judul yang terbaca; tempel dari Excel
         upload([['Nama Item', 'Berat'], ['BARANG TANPA JENIS', 3]])
         periksa.locator('.tanpajenis select').select_option('Lite')
@@ -729,7 +729,7 @@ with sync_playwright() as p:
         ctxj.close()
 
     if not ONLINE:
-        # daftar kesiapan: hapus data contoh dan salin item ke semua plant
+        # daftar kesiapan: hapus data contoh; item satu daftar untuk semua plant
         ctx7, p7 = buka()
         masuk(p7, 'Admin')
         p7.locator('nav button', has_text='Setting').click()
@@ -747,10 +747,16 @@ with sync_playwright() as p:
         setel(p7, 'Item')
         p7.get_by_role('button', name='+ Tambah item').click()
         p7.locator('#mf .itemtabel .tr:not(.brs) input').first.fill('ITEM SALIN')
-        p7.locator('button.salin').click()
-        p7.get_by_role('button', name='Ya, salin ke').click()
-        p7.select_option('select[aria-label=Plant]', 'Plant Ngoro')
-        expect(p7.locator('#mf .itemtabel')).to_contain_text('ITEM SALIN')
+        expect(p7.locator('select[aria-label=Plant]')).to_have_count(0)  # satu daftar untuk semua plant
+        p7.click('#save')
+        expect(p7.locator('#sm')).to_contain_text('tersimpan')
+        # plant lain dengan jenis yang sama langsung melihatnya; jenis yang dimatikan tidak
+        masuk(p7, 'Nama PIC LA')
+        jawab(p7, 'asal', 'Warehouse')
+        p7.locator('#v-jenis .seg button', has_text='Pipa Standart').click()
+        p7.locator('#v-item .fld').click()
+        expect(p7.locator('dialog.pilih[open]')).to_contain_text('ITEM SALIN')
+        p7.keyboard.press('Escape')
         ctx7.close()
 
     if not ONLINE:

@@ -5,7 +5,7 @@ import { enqueue } from '../sync';
 import { bacaExcel, unduhTemplate } from '../excel';
 import { gabung, type Aturan } from '../impor';
 import Teknis from './Teknis';
-import { adaContoh, cekSiap, hapusContoh, salinItem, statusSetting } from '../siap';
+import { adaContoh, cekSiap, hapusContoh, statusSetting } from '../siap';
 import { useHp } from '../layar';
 import JenisItem from './JenisItem';
 import SandiUser from './SandiUser';
@@ -30,7 +30,7 @@ const MENU: { judul: string; isi: Menu[] }[] = [
   ] },
 ];
 const SEMUA_MENU = MENU.flatMap(g => g.isi);
-const PER_PLANT = [0, 2, 3, 6];
+const PER_PLANT = [0, 2, 6];
 /** Menu Setting -> tab di Google Sheet yang mengaturnya. */
 const DARI_SHEET: Record<number, string> = { 0: 'Jenis_item', 2: 'Coretan', 3: 'Master', 4: 'Jenis_defect', 6: 'Rak' };
 const PERAN: [string, string][] = [
@@ -208,7 +208,7 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
   const buka = (t: number | null) => { if (t !== 7) setBerkas(null); setTab(t); scrollTo(0, 0); };
   const menu = SEMUA_MENU.find(x => x.id === tab);
   const urusan = kurang.filter(k => k.tab === tab);
-  const [yakin, setYakin] = useState<'' | 'contoh' | 'salin'>('');
+  const [yakin, setYakin] = useState<'' | 'contoh'>('');
   const d = m.plant[plant];
   const touch = (next: Master) => { aturJenis(next); setM(next); setDirty(true); setSm('Ada perubahan yang belum disimpan.'); };
   const cfg = (p: Partial<typeof d>) => touch({ ...m, plant: { ...m.plant, [plant]: { ...d, ...p } } });
@@ -216,17 +216,17 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
   const namaBaru = baru.replace(/\|/g, '').trim();
   const buatPlant = () => {
     if (!namaBaru || plantList(m).some(p => p.toLowerCase() === namaBaru.toLowerCase())) return;
-    touch({ ...m, plant: { ...m.plant, [namaBaru]: { pic: '', warna: '', item: '', rak: '', jenis: [...J] } } });
+    touch({ ...m, plant: { ...m.plant, [namaBaru]: { pic: '', warna: '', item: d.item, rak: '', jenis: [...J] } } });
     setPlant(namaBaru);
     setBaru('');
     setTambah(false);
   };
 
   // perubahan massal: konfirmasi dua ketuk, lalu tabel dipasang ulang
-  const massalkan = (apa: 'contoh' | 'salin') => {
+  const massalkan = (apa: 'contoh') => {
     if (yakin !== apa) return setYakin(apa);
     setYakin('');
-    touch(apa === 'contoh' ? hapusContoh(m) : salinItem(m, plant));
+    touch(hapusContoh(m));
     setVersi(v => v + 1);
   };
 
@@ -295,17 +295,14 @@ export default function Setting({ master, user, onSaved, setPassword, buatPin, a
         )}
         {tab === 2 && <Tabel key={key} judul="Daftar warna" berkas={`warna ${plant}`} info={`Warna coretan di ${plant}.`} cols={[{ t: 'Warna' }]} value={d.warna} onChange={v => cfg({ warna: v })} />}
         {tab !== null && m.sheet?.includes(DARI_SHEET[tab]) && <p className="darisheet" role="note"><b>Tersambung ke Google Sheet,</b> tab {DARI_SHEET[tab]}. Boleh diubah di sini atau di Sheet, keduanya digabung. Perubahan di sini tidak ditulis ke Sheet.</p>}
-        {tab === 3 && plantList(m).length > 1 && lines(d.item).length > 0 && (
-          <button type="button" className="add salin" onClick={() => massalkan('salin')}>{yakin === 'salin' ? `Ya, salin ke ${plantList(m).length - 1} plant lain` : `Salin ${lines(d.item).length.toLocaleString('id-ID')} item ${plant} ke semua plant`}</button>
-        )}
-        {tab === 3 && <Tabel key={key} kelas="itemtabel" onMassal={f => { setBerkas(f); buka(7); }} judul="Master item" berkas={`item ${plant}`}
-          info={sheetTabel().length ? `Item bawaan sudah tersedia. Daftar ini berisi tambahan dan perubahan (mis. harga) untuk ${plant}.` : 'Untuk ratusan item atau lebih, pakai menu Update massal.'} tambah="+ Tambah item"
+        {tab === 3 && <Tabel key={key} kelas="itemtabel" onMassal={f => { setBerkas(f); buka(7); }} judul="Master item" berkas="item"
+          info={sheetTabel().length ? 'Item bawaan sudah tersedia. Daftar ini berisi tambahan dan perubahan, berlaku untuk semua plant.' : 'Cukup diisi sekali. Setiap plant otomatis melihat item yang jenisnya aktif di sana.'} tambah="+ Tambah item"
           cols={[
             { t: KOLOM_ITEM[0], o: kelompokItem() }, { t: KOLOM_ITEM[1], o: subItem(), opsi: v => subDari(v[0]), alias: 'Jenis' }, { t: KOLOM_ITEM[2], kunci: true },
             { t: KOLOM_ITEM[3] }, { t: KOLOM_ITEM[4], num: true, setengah: true }, { t: KOLOM_ITEM[5], num: true, setengah: true },
           ]}
           aturan={{ dasar: sheetTabel(), lengkapi: lengkapiItem }}
-          value={lines(d.item).map(x => keTabel(x).join('|')).join('\n')} onChange={v => cfg({ item: lines(v).map(x => dariTabel(x.split('|'))).join('\n') })} />}
+          value={lines(d.item).map(x => keTabel(x).join('|')).join('\n')} onChange={v => { const item = lines(v).map(x => dariTabel(x.split('|'))).join('\n'); touch({ ...m, plant: Object.fromEntries(Object.entries(m.plant).map(([p, x]) => [p, { ...x, item }])) }); }} />}
         {tab === 4 && <>
           <Tabel key={`defect-${versi}`} judul="Jenis defect" tambah="+ Tambah defect" info="Asal reject: Produksi, Warehouse, atau Antar Site." cols={[{ t: 'Asal reject', kunci: true }, { t: 'Jenis defect', kunci: true }, { t: 'Jenis fisik', o: ['Semua', 'Pipa', 'Fitting'] }]} value={m.defect} onChange={v => touch({ ...m, defect: v })} />
           <Tabel key={`kategori-${versi}`} judul="Handling (penyebab)" berkas="kategori" tambah="+ Tambah handling" info="Pilih jenis item yang memakainya. Semua = muncul di semua jenis." cols={[{ t: 'Category', kunci: true }, { t: 'Berlaku untuk', o: ['Semua', ...J], kunci: true }]} value={m.kategori || ''} onChange={v => touch({ ...m, kategori: v })} />
